@@ -42,7 +42,7 @@ canvas#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: 
 .tm-btn.primary kbd { background: rgba(255,255,255,.25); color: #fff; text-shadow: none; }
 
 /* ---------- panels ---------- */
-.tm-card { background: var(--paper); border: var(--lw) solid var(--ink); border-radius: var(--r); box-shadow: 0 12px 0 rgba(31,26,61,.35); }
+.tm-card { background: var(--paper); color: var(--ink); border: var(--lw) solid var(--ink); border-radius: var(--r); box-shadow: 0 12px 0 rgba(31,26,61,.35); }
 .tm-dim { position: fixed; inset: 0; background: rgba(31,26,61,.55); display: flex; align-items: center; justify-content: center; z-index: 20; animation: tmFade .2s; }
 @keyframes tmFade { from { opacity: 0; } }
 @keyframes tmPop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }

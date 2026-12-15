@@ -155,6 +155,8 @@
   buildShop().then(render=>{
     shop=render;
     TM.game({
+      // The framework returns to the title after font loading. Keep an early Start press.
+      init(g){if(g.state==='countdown')queueMicrotask(g.restart)},
       id:'sushi-shift',name:'Sushi Shift',accent:'#ff705e',bg:'#edb87c',
       tagline:'おすし屋さんで 英語に チャレンジ！',
       howto:['店員と お客さん、両方の セリフを タイプ！','ご飯 → 具 → すし → カット！ 一定の リズムで 打とう。速くなくても だいじょうぶ！','ミスを すると 切り口が ずれるよ。料理は 100点満点で ボーナスは その２倍！','1・2 キーで 注文を 切りかえよう。ミスなしで もう一人の 待ち時間が のびるよ。','３人 帰ると 閉店。ゆっくり モードは 時間制限なし！'],

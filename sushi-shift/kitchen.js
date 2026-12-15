@@ -15,6 +15,14 @@ const Kitchen=(()=>{
     ['ikura','いくら',800,0xfe4920,false]
   ].map(([word,ja,price,color,roll])=>({word,ja,price,color,roll,order:roll?'a '+word+' roll':word+' sushi'}));
 
+  const sides=[
+    ['ramen','ラーメン',700,[['water','水'],['noodles','めん'],['soup','スープ'],['ramen','ラーメン']]],
+    ['dango','だんご',500,[['green','緑'],['white','白'],['pink','ピンク'],['dango','だんご']]],
+    ['udon','うどん',600,[['water','水'],['boil','ゆでる'],['soup','つゆ'],['udon','うどん']]],
+    ['gyoza','ぎょうざ',600,[['fold','包む'],['cook','焼く'],['steam','蒸す'],['gyoza','ぎょうざ']]]
+  ];
+  for(const [word,ja,price,steps] of sides)menu.push({word,ja,price,order:word,steps});
+
   function start(){
     return {errors:0,bad:[0,0,0],last:null,intervals:[],lastGap:null,stroke:-10,quality:100};
   }
@@ -48,27 +56,5 @@ const Kitchen=(()=>{
     p.rhythm=Math.max(0,Math.round(100-130*Math.max(0,variation-.18)));
     p.quality=Math.max(0,Math.round(60+.4*p.rhythm-15*p.errors));
   }
-  function result(a){
-    const q=a.prep.quality;
-    return (q>=95?'Perfect!':q>=80?'Great!':q>=60?'Good!':'Keep going!')+'  '+q+' / 100';
-  }
-  function hud(g,c,a){
-    const D=TM.draw,p=a.prep,recipe=menu[a.dish],step=a.index-2;
-    const serving=a.phase===3;
-    const label=['ご飯を 広げよう', '具を のせよう',recipe.roll?'くるっと 巻こう':'ぎゅっと にぎろう','リズムよく 切ろう'];
-    const title=serving?result(a)+'   +'+p.quality*2:(step+1)+'/4   '+label[step];
-    D.pill(c,642,142,636,74,TM.C.ink);
-    D.text(c,title,960,183,{size:42,color:serving?'#ffdc65':'#fff'});
-    if(serving)return;
-    const rhythm=p.intervals.length?p.rhythm+'%':'—';
-    for(const [x,txt] of [[318,'リズム  '+rhythm],[1602,'ミス  '+p.errors]]){
-      D.pill(c,x-163,226,326,65,'#211c3dee');
-      D.text(c,txt,x,262,{size:36,color:x>960&&p.errors?'#ff9982':'#fff'});
-    }
-    const flash=p.miss&&g.playT-p.stroke<.48;
-    D.pill(c,787,236,346,48,'#201b3e');
-    D.pill(c,795,244,Math.max(12,3.3*p.quality),32,flash?'#ff5b59':'#5ee5af');
-    D.text(c,flash?'Oops!':String(p.quality),960,264,{size:33,color:'#fff',outline:6});
-  }
-  return {menu,start,input,hud};
+  return {menu,start,input};
 })();

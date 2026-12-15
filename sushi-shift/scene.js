@@ -20,7 +20,22 @@ async function buildShop(){
   Object.assign(sun.shadow.camera,{left:-12,right:12,bottom:-10,top:10,near:.1,far:30});
   sun.shadow.normalBias=.022;
   sun.shadow.bias=-.00025;
-  scene.add(sun,new T.HemisphereLight(0xfffaff,0xffcca3,1.55));
+  const ambient=new T.HemisphereLight(0xfffaff,0xffcca3,1.55);
+  scene.add(sun,ambient);
+  const lights=[];
+  const halo=document.createElement('canvas');halo.width=halo.height=128;
+  const h=halo.getContext('2d'),fade=h.createRadialGradient(64,64,0,64,64,64);
+  fade.addColorStop(0,'#ffed9dbb');fade.addColorStop(.4,'#ff893c4d');fade.addColorStop(1,'#ff650000');
+  h.fillStyle=fade;h.fillRect(0,0,128,128);
+  const glowMap=new T.CanvasTexture(halo);
+  function lantern(x,y,z,scale){
+    const lamp=place('Decoration_WallLight',x,y,z,scale);
+    const bulb=new T.PointLight(0xffaa54,0,8,1.6);
+    bulb.position.set(x,y+scale*.85,z+1.03);
+    const glow=new T.Sprite(new T.SpriteMaterial({map:glowMap,blending:T.AdditiveBlending,depthWrite:false}));
+    glow.position.copy(bulb.position);glow.scale.setScalar(3.2*scale);
+    scene.add(glow,bulb);lights.push({lamp,bulb,glow});
+  }
   const box=o=>new T.Box3().setFromObject(o);
   const size=o=>box(o).getSize(new T.Vector3());
   function place(n,x,y,z,scale=1,angle=0){
@@ -44,7 +59,7 @@ async function buildShop(){
     s.rotation.x=-Math.PI/2;s.scale.set(w,d,1);s.position.set(x,y+.015,z);scene.add(s);
     return s;
   }
-  for(let x=-12;x<=12;x+=4){
+  for(let x=-16;x<=16;x+=4){
     for(let z=-4;z<=16;z+=4){
       const tile=place(z<=0&&Math.abs(x)<=4?'Floor_Kitchen1':'Floor_Wood',x,0,z);
       tile.position.y-=size(tile).y;
@@ -52,7 +67,8 @@ async function buildShop(){
     place(Math.abs(x)>=8?'Wall_Shoji':'Wall_Normal',x,0,-6);
   }
   for(const side of [-1,1]){
-    place('Decoration_WallLight',side*8.9,2.6,-4.9,1.25);
+    lantern(side*8.9,2.6,-4.9,1.25);
+    lantern(side*4.68,3.6,-4.1,.8);
     const table=env('Table',side*8,0,-1);
     env('Chair1',side*8,0,-2.5);
     shadow(side*8,0,-1,1.45,1);
@@ -84,7 +100,7 @@ async function buildShop(){
   env('Bowl',-3.15,top,1.2,1.4);
   for(let j=-1;j<=1;j++)place('FoodIngredient_Rice',-3.15+j*.22,top+.47,1.2,.76);
   const display=[env('CuttingTable',0,top,1.2)];
-  const board=makeBoard(T,scene);
+  const board=makeBoard(T,scene,specials(T,scene,models));
   ['Roll','SalmonRoll','TamagoNigiri'].forEach((n,i)=>display.push(food(n,(i-1)*.61,top+.15,1.25,1.14)));
   env('CuttingTable',3.95,top,1.2,.85);
   ['MaguroNigiri','SalmonNigiri'].forEach((n,i)=>food(n,3.62+i*.64,top+.13,1.2,1.38));
@@ -134,6 +150,7 @@ async function buildShop(){
     cam.position.set(-2,3,5);cam.lookAt(0,0,0);
     renderer.setSize(192,192);renderer.setClearColor(0,0);
     function dish(id){
+      if(id>=12)return models['Food_'+['Ramen','Dango','Udon','Gyoza'][id-12]].scene.clone();
       const names=['SalmonRoll','MaguroNigiri','Roll','TamagoNigiri',null,'SalmonNigiri','EbiNigiri','OctopusNigiri',null,null,'SeaUrchinRoll',null];
       if(names[id])return models['Food_'+names[id]].scene.clone();
       const group=new T.Group();
@@ -194,11 +211,20 @@ async function buildShop(){
     g.plates=plates;
     const dt=Math.min(.1,g.t-last);last=g.t;
     const job=g.jobs[g.focus];
-    sun.color.setHex([0xffebcd,0xfff6ec,0xffad7d][g.level]);
+    const night=g.level===2;
+    const blend=1-Math.exp(-dt*3);
+    sun.color.lerp(new T.Color([0xffd899,0xfff6ec,0xb1bdff][g.level]),blend);
+    sun.intensity+=([2.04,2.22,.73][g.level]-sun.intensity)*blend;
+    ambient.intensity+=([1.23,1.65,.88][g.level]-ambient.intensity)*blend;
+    ambient.color.lerp(new T.Color(night?0xc9c6ff:0xfffbef),blend);
+    for(const {bulb,glow} of lights){
+      bulb.intensity+=((night?6.8:0)-bulb.intensity)*blend;
+      glow.material.opacity=bulb.intensity/12;
+    }
     sun.position.x=[-5,0,5][g.level];
     const view=resize(g), zoom=board(g,camera,dt);
     display.forEach(m=>m.visible=zoom<=.012 && !g.jobs.some(a=>a?.phase>=3));
-    panda.play(g.demo?'Wave':job?.phase===2?(job.index===5?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
+    panda.play(g.demo?'Wave':job?.phase===2?(job.index===5&&job.dish<12?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
     panda.obj.position.x+=((g.demo||zoom>.01?0:(g.focus?1:-1)*1.45)-panda.obj.position.x)*dt*6;
     panda.obj.rotation.y=g.demo||zoom>.01?0:(g.focus?1:-1)*.38;
     helper.obj.visible=g.demo||g.owned[0];
@@ -210,9 +236,10 @@ async function buildShop(){
     for(const a of diners)a.play('Sitting_Eating');
     seats.forEach(({guest,side},i)=>{
       const order=g.jobs[i],travel=order?Math.max(0,1-order.age/1.6):Math.min(1,g.wait[i].away/1.6);
-      guest.obj.position.x=side*(3.7+travel*8);
+      guest.obj.position.x=side*(3.55+travel*8);
+      guest.obj.position.z=3.15+travel*.38;
       guest.obj.rotation.y=side*(travel?(order?-1.57:1.57):-2.25);
-      guest.play(travel?'Walk':order?.phase>=4?'Sitting_Eating':'Sitting_Idle');
+      guest.play(travel?'Walk':order?.phase>=4&&order.role!=='お客さん'?'Sitting_Eating':'Sitting_Idle');
     });
     const working=job?.phase===2;
     // Play one stroke per key, holding the pose between beats.

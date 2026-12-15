@@ -1,6 +1,6 @@
 // Low-poly, deformable prep models. The side faces and fillings are real geometry
 // so each piece can separate and turn independently as the student types.
-function makeBoard(T,scene){
+function makeBoard(T,scene,showSpecial){
   const root=new T.Group();
   scene.add(root);
   root.position.set(0,1.935,1.2);
@@ -106,7 +106,9 @@ function makeBoard(T,scene){
     });
     return bounds;
   }
-  const target=new T.Vector3();
+  const target=new T.Vector3(0,1.45,0),aim=new T.Vector3(),offset=new T.Vector3();
+  const arm=new T.Vector3(0,11.55,30);
+  let lens=1;
   return (g,camera,dt)=>{
     const a=g.jobs[g.focus];
     const prep=a?.phase===2;
@@ -114,10 +116,29 @@ function makeBoard(T,scene){
     const destination=showing?1:0;
     zoom=TM.settings.reduceMotion?destination:zoom+(destination-zoom)*(1-Math.exp(-dt*7));
     if(Math.abs(zoom-destination)<.002)zoom=destination;
-    camera.zoom=1+zoom*3.44;
-    target.set(0,1.45+zoom*.66,1.1*zoom);
-    camera.position.set(-3.7*zoom,13+zoom*14,30-zoom*9);
-    camera.lookAt(target);camera.updateProjectionMatrix();
+    // Track the speaker from across the counter. Blend back to the worktop
+    // for cooking and the payment tray, keeping the same left/right seats.
+    const side=g.focus?1:-1;
+    const dialogue=a&&!g.demo&&!g.breakMode&&a.age>=1.55&&g.opening<=0;
+    let scale=1;
+    aim.set(0,1.45,0);offset.set(0,11.55,30);
+    if(dialogue){
+      if(a.phase>=5){
+        aim.set(side*1.46,1.88,1.3);offset.set(-side*5,29,13);scale=3.25;
+      }else if(a.role==='お客さん'){
+        aim.set(side*2.8,2.12,2.1);offset.set(-side*29,10,8);scale=1.90;
+      }else{
+        aim.set(side*2.23,2.18,1.13);offset.set(-side*13,8.2,28);scale=1.97;
+      }
+    }
+    const ease=TM.settings.reduceMotion?1:1-Math.exp(-dt*6);
+    target.lerp(aim,ease);arm.lerp(offset,ease);lens+=(scale-lens)*ease;
+    camera.zoom=lens+(4.44-lens)*zoom;
+    aim.copy(target).lerp(new T.Vector3(0,2.11,1.1),zoom);
+    camera.position.copy(arm).lerp(new T.Vector3(-3.7,24.89,19.9),zoom).add(aim);
+    camera.lookAt(aim);camera.updateProjectionMatrix();
+    if(showing)active=a;
+    showSpecial(g,zoom,active);
     plates.forEach(({side,plate,portion,cup,liquid},i)=>{
       const order=g.jobs[i];
       plate.visible=order?.phase>=3 && zoom<.24;
@@ -127,14 +148,16 @@ function makeBoard(T,scene){
         cup.position.z=.79+.36*Math.min(1,order.phase===4?order.since*3:1);
       }
       if(!plate.visible)return;
-      arrange(portion,order,3,true);
+      portion.visible=order.dish<12;
+      if(portion.visible)arrange(portion,order,3,true);
       const delivery=order.phase>=4?Math.min(1,order.since*2.2):0;
       plate.position.x=side*(1.52+delivery*.72);
       plate.position.z=1.51+delivery*.15;
     });
-    if(showing)active=a;
     root.visible=!!active&&zoom>.012;
     if(!root.visible)return zoom;
+    base.visible=active.dish<12;
+    if(!base.visible)return zoom;
     const job=active,p=job.prep,recipe=Kitchen.menu[job.dish];
     const stage=Math.min(4,job.index-2),done=stage>=4;
     if(phase!==job.typer){progress=0;phase=job.typer}

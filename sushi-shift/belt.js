@@ -12,19 +12,15 @@ const Belt=(()=>{
   function start(g){
     g.breakMode='belt';g.caught=g.beltTime=g.beltYen=g.streak=0;g.lock=null;
     g.crossing=TM.U.clamp(16/g.adapt.demand,5.5,18);
-    // Avoid competing initials on screen. The two sets cover all twelve dishes.
-    const order=g.level?[]:TM.U.shuffle([1,5,3,2,8,6]);
-    if(g.level){
-      const slots=TM.U.shuffle([0,1,2,3]);
-      // Four slots apart keeps the two T and two U dishes from overlapping.
-      const pairs=[[4,7],[9,10]];
-      for(const pair of pairs){
-        const i=slots.pop(),[first,last]=TM.U.shuffle(pair);
-        order[i]=first;order[i+4]=last;
-      }
-      const rest=TM.U.shuffle([0,11,1,6]);
-      for(const i of slots){order[i]=rest.pop();order[i+4]=rest.pop()}
+    // Separate dishes with the same initial by four launches.
+    const order=[],slots=TM.U.shuffle([0,1,2,3]);
+    for(const pair of [[3,4,7],[9,10]]){
+      const i=slots.pop(),[first,last]=TM.U.shuffle(pair);
+      order[i]=first;order[i+4]=last;
     }
+    const rest=TM.U.shuffle([TM.U.shuffle([0,5])[0],TM.U.shuffle([8,11])[0],
+      ...TM.U.shuffle([1,2,6]).slice(0,2)]);
+    for(const i of slots){order[i]=rest.pop();order[i+4]=rest.pop()}
     g.belt=order.map((id,i)=>{
       const forms=readings[id],t=forms[0];
       const yen=t.length>7?200:t.length>4?150:100;

@@ -46,10 +46,13 @@ const Service=(()=>{
     const meanings=['をください。','をお願いします。','をもらえますか？','をお願いします。','をいただけますか？','にします。'];
     cue(guest,1,requests[dialogue],ja+meanings[dialogue]);
     const prep=(t,meaning)=>cue('料理',2,t,meaning,'prep');
-    prep('rice','ご飯');
-    prep(word,dish>=6?ja:TM.data.words[word].ja);
-    prep(food.roll?'roll':'press',food.roll?'巻く':'にぎる');
-    prep('cut','切る');
+    if(food.steps)food.steps.forEach(([t,ja])=>prep(t,ja));
+    else{
+      prep('rice','ご飯');
+      prep(word,dish>=6?ja:TM.data.words[word].ja);
+      prep(food.roll?'roll':'press',food.roll?'巻く':'にぎる');
+      prep('cut','切る');
+    }
     if(drink){
       const d=drink.word;
       const extra=[d[0].toUpperCase()+d.slice(1)+', please.',"I'd like "+d+', too.','Can I have '+d+'?','And '+d+', please.'];
@@ -87,17 +90,17 @@ const Service=(()=>{
   function till(c,a){
     const counting=a.kind==='count',exact=!a.change;
     const revealed=!counting||a.typer.errors>0||a.typer.pos>0;
-    card(c,525,211,870,342,'#fff7db');
+    card(c,525,233,870,307,'#fff7db');
     const cols=[
       ['おあずかり','¥'+a.paid],['お会計','¥'+a.price],
       ['おつり',revealed?'¥'+a.change:'¥ ?']
     ];
     cols.forEach(([label,value],i)=>{
       const x=691+269*i;
-      text(c,label,x,271,34);
-      text(c,value,x,340,66,i===2?'#007963':ink);
+      text(c,label,x,288,34);
+      text(c,value,x,359,66,i===2?'#007963':ink);
     });
-    text(c,'−',826,338,55);text(c,'=',1094,338,54);
+    text(c,'−',826,359,55);text(c,'=',1094,359,54);
     if(counting){
       text(c,'おつりは？　○○ hundred yen.',960,453,41);
     }else if(exact){
@@ -115,7 +118,13 @@ const Service=(()=>{
   }
   function draw(g,c,a){
     const counting=a.kind==='count';
-    if(counting||a.phase===6)till(c,a);
+    if(counting||a.phase===6){
+      c.save();c.translate(960,TM.settings.keyboard?359:390);
+      const t=TM.settings.reduceMotion?1:Math.min(1,a.since*4);
+      const z=.9+.1*t;
+      c.scale(z,z);c.translate(-960,-390);
+      till(c,a);c.restore();
+    }
     const recall=TM.mode()==='ja2en';
     if(counting&&!recall&&!a.typer.errors&&!a.typer.pos){
       const cy=TM.settings.keyboard?740:814;

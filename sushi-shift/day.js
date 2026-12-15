@@ -80,6 +80,10 @@ const Day=(()=>{
   function opening(g,c){
     const level=g.level,u=Math.min(1,(g.opening||0)/2.5);
     c.save();c.globalAlpha=Math.min(1,u*6);
+    const food=Kitchen.menu[g.feature];
+    panel(c,438,531,1044,136,'#1c1938ed',42);
+    c.drawImage(g.plates[g.feature],468,531,136,136);
+    text(c,'Day '+g.day+'   •   本日のおすすめ   '+food.ja+'   +¥300',1028,603,40,gold);
     panel(c,266,689,1388,266,'#1c1938ed',46);
     text(c,hours[level].toString().padStart(2,'0')+':00    '+names[level]+'   /   '+jp[level],960,765,61,tones[level]);
     for(let i=0;i<3;i++){
@@ -94,7 +98,7 @@ const Day=(()=>{
   function bar(g,c){
     const v=g.vw(),a=g.jobs[g.focus];
     panel(c,v.x,0,v.w,98,'#191631eb',0);
-    text(c,names[g.level]+'   '+g.served+'/'+g.quota,196,54,44,tones[g.level]);
+    text(c,'D'+g.day+'  '+names[g.level]+'  '+g.served+'/'+g.quota,196,54,36,tones[g.level]);
     if(g.diff!=='gentle')text(c,'♥'.repeat(Math.max(0,3-g.lost)),432,52,37,'#ff878e');
     const status=g.freeze>0?'FREEZE  '+Math.ceil(g.freeze)+'s':g.score.combo>=3?'×'+g.score.mult+'   '+g.score.combo+' combo':'';
     text(c,status,719,53,36,mint);
@@ -107,10 +111,10 @@ const Day=(()=>{
     g.jobs.forEach((o,i)=>{
       if(!o)return;
       const x=both?(i?1245:675):960,on=g.focus===i;
-      const label=(both?'['+(i+1)+']  ':'')+(o.vip?'★ ':'')+
+      const label=(both?'['+(i+1)+']  ':'')+(o.vip?'VIP ':'')+(o.featured?'★ ':'')+
         (o.age<1.95?'ご来店':o.phase<2?'注文':Kitchen.menu[o.dish].ja)+(o.phase>=2?'   ¥'+o.price:'');
       panel(c,x-261,115,522,75,on?'#201c38ee':'#211c39aa',28);
-      text(c,label,x,149,35,o.vip?gold:on?mint:'#dedbe7');
+      text(c,label,x,149,label.length>17?29:35,o.vip||o.featured?gold:on?mint:'#dedbe7');
       if(g.diff!=='gentle')panel(c,x-222,174,444*Math.max(.01,o.time/o.limit),7,o.time<o.limit*.25?'#ff7669':mint);
     });
   }

@@ -1,30 +1,19 @@
 // Conveyor previews the full menu. Restaurant orders still require a license.
 const Belt=(()=>{
   const D=TM.draw,ink='#211934',gold='#ffcc58';
-  const readings=[
-    ['sa-monmaki','saamonmaki'],['maguro'],['kappamaki','kaltupamaki','kaxtupamaki'],
-    ['tamago'],['tekkamaki','teltukamaki','textukamaki'],['sa-mon','saamon'],
-    ['ebi'],['tako'],['ika'],['unagi'],['uni'],['ikura']
-  ];
   function typer(t,ja){
-    return new TM.Typer({t,ja,q:ja,hint:'',first:t[0],words:1,len:TM.typedLen(t),kind:'word'});
+    return new TM.Typer({t,ja,q:ja,hint:'',first:t[0],words:t.split(' ').length,len:TM.typedLen(t),kind:t.includes(' ')?'sentence':'word'});
   }
   function start(g){
     g.breakMode='belt';g.caught=g.beltTime=g.beltYen=g.streak=0;g.lock=null;
-    g.crossing=TM.U.clamp(16/g.adapt.demand,5.5,18);
-    // Separate dishes with the same initial by four launches.
-    const order=[],slots=TM.U.shuffle([0,1,2,3]);
-    for(const pair of [[3,4,7],[9,10]]){
-      const i=slots.pop(),[first,last]=TM.U.shuffle(pair);
-      order[i]=first;order[i+4]=last;
-    }
-    const rest=TM.U.shuffle([TM.U.shuffle([0,5])[0],TM.U.shuffle([8,11])[0],
-      ...TM.U.shuffle([1,2,6]).slice(0,2)]);
-    for(const i of slots){order[i]=rest.pop();order[i+4]=rest.pop()}
+    g.crossing=TM.U.clamp(20/g.adapt.demand,6,22);
+    // At most four plates are visible. Pair equal initials four launches apart.
+    const pairs=TM.U.shuffle([[0,5,6,8,10,11],[1,4],[3,9],[2,7]]).map(ids=>TM.U.shuffle(ids));
+    const order=[0,1].flatMap(j=>pairs.map(pair=>pair[j]));
     g.belt=order.map((id,i)=>{
-      const forms=readings[id],t=forms[0];
+      const dish=Kitchen.menu[id],t=dish.word+(dish.roll?' roll':'');
       const yen=t.length>7?200:t.length>4?150:100;
-      return {id,forms,typed:'',x:2300,start:i*.275,yen,typer:typer(t,Kitchen.menu[id].ja)};
+      return {id,x:2300,start:i*.275,yen,typer:typer(t,Kitchen.menu[id].ja)};
     });
     TM.hint.reset();TM.sfx.star(2);
   }
@@ -46,25 +35,15 @@ const Belt=(()=>{
   }
   function next(g){
     const p=g.lock||g.belt.find(p=>p.x<=1720);
-    return p?.typer.text[p.typed.length]||null;
+    return p?.typer.nextReq()||null;
   }
   function feed(g,k){
-    if(!/^[a-z-]$/.test(k))return;
-    const p=g.lock||g.belt.find(p=>p.x<=1720&&p.forms.some(t=>t.startsWith(k)));
+    if(!/^[a-z ]$/.test(k))return;
+    const p=g.lock||g.belt.find(p=>p.x<=1720&&p.typer.wouldAccept(k));
     if(!p){if(g.belt.some(a=>a.x<=1720)){g.keyResult('miss');g.streak=0}return}
     g.lock=p;
-    const prefix=p.typed+k;
-    const form=p.forms.find(t=>t.startsWith(prefix));
-    if(!form){
-      g.keyResult('miss');p.typer.errors++;p.typer.shake=1;g.streak=0;return;
-    }
-    if(form!==p.typer.text){
-      const old=p.typer;
-      p.typer=typer(form,old.item.ja);
-      Object.assign(p.typer,{pos:old.pos,started:old.started,errors:old.errors});
-    }
-    p.typed=prefix;
     const result=p.typer.feed(k);g.keyResult(result);
+    if(result==='miss')g.streak=0;
     if(result!=='done')return;
     g.wordDone(p.typer,null,null);
     g.streak=p.typer.errors?0:g.streak+1;
@@ -89,7 +68,7 @@ const Belt=(()=>{
     };
     rect(v.x,v.y,width,v.h,'#112637ba');
     text('ROUND '+(g.level+1)+'  CLEAR!',960,174,61,gold);
-    text('回転ずし  •  流れる おすしを ローマ字で 打とう！',960,255,45);
+    text('回転ずし  •  おすしの 名前を 英語で 打とう！',960,255,45);
     text('↓  '+g.speed+'×  ↑',1675,260,36,gold);
     const wood=gradient(300,505,['#ffdc92','#d47a3b','#974522']);
     rect(v.x,300,width,515,wood);
@@ -135,9 +114,9 @@ const Belt=(()=>{
       const left=-cell*letters.length/2+Math.sin(40*p.typer.shake)*p.typer.shake*7;
       for(let j=0;j<letters.length;j++){
         const f=left+j*cell;
-        if(j===p.typed.length)rect(f,647,cell,49,p.typer.shake?'#ff8174':gold,5);
-        c.fillStyle=j<p.typed.length?'#04896d':ink;
-        c.fillText(letters[j],f,674);
+        if(j===p.typer.pos)rect(f,647,cell,49,p.typer.shake?'#ff8174':gold,5);
+        c.fillStyle=j<p.typer.pos?'#04896d':ink;
+        c.fillText(letters[j]===' '?'␣':letters[j],f,674);
       }
       c.restore();
     }

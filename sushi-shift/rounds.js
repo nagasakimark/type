@@ -7,10 +7,25 @@ const Rounds=(()=>{
     g.speed=speeds[g.gear];
     TM.sfx.click();
   }
+  function newDay(g){
+    g.day++;
+    g.daySales=g.sales;g.dayCash=g.cash;g.lost=0;
+    g.feature=Market.feature(g);
+    g.menu=Market.menu(g).filter(id=>id!==g.feature);
+    g.sides=[];g.dialogues=[];
+    for(let i=0;i<3;i++){
+      g.sides.push(...Service.shift());
+      g.dialogues.push(...TM.U.shuffle([0,1,2]),...TM.U.shuffle([3,4,5]));
+    }
+  }
   function begin(g,level){
+    if(level===0)newDay(g);
     g.level=level;g.startCash=g.cash;
     const stage=stages[level];
-    g.rate=stage[1];g.quota=stage[0];g.served=g.issued=0;
+    const growth=Math.min(9,g.day-1);
+    g.rate=stage[1]*(1+.04*growth);
+    g.quota=stage[0]+Math.floor((growth+2-level)/3);
+    g.served=g.issued=0;
     g.jobs=[null,null];g.focus=0;
     g.wait=[{away:2,delay:0},{away:2,delay:level===2?4:7}];
     g.pour=null;g.opening=g.demo?0:2.5;g.breakMode='';g.freeze=0;g.chain=0;
@@ -26,7 +41,7 @@ const Rounds=(()=>{
       g.intermission-=dt;
       g.wait.forEach(w=>w.away+=dt);
       if(g.intermission<=0){
-        if(g.level===0)Day.washStart(g);else Belt.start(g);
+        if(g.level===0)Day.washStart(g);else if(g.level===1)Belt.start(g);else g.breakMode='shop';
       }
     }else if(g.breakMode==='wash')Day.washTick(g,dt);
     else if(g.breakMode==='belt')Belt.advance(g,dt);
@@ -35,7 +50,7 @@ const Rounds=(()=>{
   function next(g){
     if(g.pour||g.opening>0||g.breakMode==='close')return null;
     if(g.breakMode==='wash')return g.platesToWash[g.cleaned]?.nextReq();
-    if(g.breakMode==='shop')return g.devBot?'0':null;
+    if(g.breakMode==='shop')return g.devBot?(g.level===2?'0':'8'):null;
     if(g.breakMode==='belt')return Belt.next(g);
     const a=g.jobs[g.focus];return a?.age>=1.95?a.typer.nextReq():null;
   }
@@ -74,8 +89,8 @@ const Rounds=(()=>{
       Market.draw(g,c);
     }else if(g.breakMode==='close'){
       c.fillStyle='#14122d9c';c.fillRect(v.x,v.y,v.w,v.h);
-      TM.draw.text(c,g.level?'Lunch complete!':'Morning complete!',960,456,{size:100,color:'#ffdd79',outline:12});
-      TM.draw.text(c,g.quota+' 人に 提供   •   売上  ¥'+(g.cash-g.startCash),960,588,{size:51,color:'#fff',outline:8});
+      TM.draw.text(c,g.level===2?'Day '+g.day+' complete!':g.level?'Lunch complete!':'Morning complete!',960,456,{size:100,color:'#ffdd79',outline:12});
+      TM.draw.text(c,(g.level===2?g.sales-g.daySales:g.quota)+' 人に 提供   •   売上  ¥'+(g.cash-(g.level===2?g.dayCash:g.startCash)),960,588,{size:51,color:'#fff',outline:8});
     }else Day.bar(g,c);
   }
   return {stopPour,pourTick,begin,bonus,advance,next,feed,draw,changeSpeed};

@@ -7,12 +7,12 @@ const Kitchen=(()=>{
     ['egg','たまご',500,0xffba19,false],
     ['tuna','鉄火巻き',800,0xec3653,true],
     ['salmon','サーモン',800,0xff7749,false],
-    ['ebi','えび',700,0xf88b49,false],
-    ['tako','たこ',700,0xcf567e,false],
-    ['ika','いか',700,0xfffafa,false],
-    ['unagi','うなぎ',800,0x944325,false],
-    ['uni','うに',800,0xff9921,false],
-    ['ikura','いくら',800,0xfe4920,false]
+    ['shrimp','えび',700,0xf88b49,false],
+    ['octopus','たこ',700,0xcf567e,false],
+    ['squid','いか',700,0xfffafa,false],
+    ['eel','うなぎ',800,0x944325,false],
+    ['sea urchin','うに',800,0xff9921,false],
+    ['salmon roe','いくら',800,0xfe4920,false]
   ].map(([word,ja,price,color,roll])=>({word,ja,price,color,roll,order:roll?'a '+word+' roll':word+' sushi'}));
 
   const sides=[

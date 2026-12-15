@@ -1,4 +1,4 @@
-// Short turns inside complete model sentences. The register uses whole hundreds of yen.
+// Full restaurant dialogue and a cash register challenge. The register uses whole hundreds of yen.
 const Service=(()=>{
   const D=TM.draw, ink=TM.C.ink, staff='店員', guest='お客さん';
   const lesson=TM.data.decks['nh5-u6'];
@@ -21,50 +21,53 @@ const Service=(()=>{
     const price=food.price+(drink?.price||0);
     const paid=serial%3===2?price:1000,change=paid-price;
     const rows=[];
-    function cue(role,phase,line,t,meaning,kind='talk'){
-      const pos=line.indexOf(t);
-      if(pos<0)throw Error('Missing phrase in '+line);
-      rows.push({role,phase,line,t,meaning,kind,pos});
+    function cue(role,phase,t,meaning,kind='talk'){
+      rows.push({role,phase,t,meaning,kind});
     }
     const unit=t=>lesson.sentences.find(s=>s.t===t).t;
     const pick=serial%6;
     const openings=[
-      [unit('What would you like?'),'like','何になさいますか？'],
-      ['Welcome!','Welcome','いらっしゃいませ！'],
-      ['Are you ready?','ready','ご注文はお決まりですか？'],
-      [unit('What would you like?'),'What','何になさいますか？'],
-      ['Hello!','Hello','こんにちは！'],
-      ['What would you like to eat?','eat','何を食べたいですか？']
+      [unit('What would you like?'),'何になさいますか？'],
+      ['Welcome!','いらっしゃいませ！'],
+      ['Are you ready to order?','ご注文はお決まりですか？'],
+      ['What can I get you?','何をお持ちしましょうか？'],
+      ['Good evening!','こんばんは！'],
+      ['What would you like to eat?','何を食べたいですか？']
     ];
     cue(staff,0,...openings[dialogue]);
-    const polite=dialogue%2===1;
-    const line=polite?unit("I'd like spaghetti, please.").replace('spaghetti',order):unit("I'd like pizza.").replace('pizza',order);
-    const target=[food.roll?'roll':'sushi','please',"I'd like",food.roll?'roll':'sushi',word,'like'][dialogue];
-    cue(guest,1,line,target,ja+'をお願いします。');
-    const prep=(t,meaning)=>cue('料理',2,t,t,meaning,'prep');
+    const requests=[
+      unit("I'd like pizza.").replace('pizza',order),
+      order[0].toUpperCase()+order.slice(1)+', please.',
+      'Can I have '+order+'?',
+      unit("I'd like spaghetti, please.").replace('spaghetti',order),
+      'May I have '+order+'?',
+      "I'll have "+order+'.'
+    ];
+    const meanings=['をください。','をお願いします。','をもらえますか？','をお願いします。','をいただけますか？','にします。'];
+    cue(guest,1,requests[dialogue],ja+meanings[dialogue]);
+    const prep=(t,meaning)=>cue('料理',2,t,meaning,'prep');
     prep('rice','ご飯');
     prep(word,TM.data.words[word].ja);
     prep(food.roll?'roll':'press',food.roll?'巻く':'にぎる');
     prep('cut','切る');
     if(drink){
-      cue(guest,3,drink.word[0].toUpperCase()+drink.word.slice(1)+', please.',
-        drink.word[0].toUpperCase()+drink.word.slice(1),drink.ja+'もお願いします。','drink');
-    }else{
-      cue(staff,3,unit('Here you are.'),pick===0?'Here':'you are','はい、どうぞ。');
-    }
-    if(pick===0||pick===4)cue(guest,4,unit('How much is it?'),'much','いくらですか？');
+      const d=drink.word;
+      const extra=[d[0].toUpperCase()+d.slice(1)+', please.',"I'd like "+d+', too.','Can I have '+d+'?','And '+d+', please.'];
+      cue(guest,3,extra[[1,2,4,5].indexOf(pick)]||extra[0],drink.ja+'もお願いします。','drink');
+    }else if(pick===3)cue(staff,3,'Enjoy your meal!','ごゆっくりどうぞ！');
+    else cue(staff,3,unit('Here you are.'),'はい、どうぞ。');
+    if(pick===0)cue(guest,4,unit('How much is it?'),'いくらですか？');
+    if(pick===4)cue(guest,4,'How much is that?','それはいくらですか？');
     const total=price===1000?'one thousand':numbers[price/100]+' hundred';
-    const priceWord=price===1000?'thousand':numbers[price/100];
-    if(!change||pick===3)cue(staff,4,"It's "+total+' yen.',pick===3&&price<1000?'hundred':priceWord,price+'円です。','total');
+    if(!change||pick===3)cue(staff,4,(pick===3?'That comes to ':"It's ")+total+' yen.',price+'円です。','total');
     if(change){
       const answer=numbers[change/100];
-      cue(staff,5,answer[0].toUpperCase()+answer.slice(1)+' hundred yen.',answer[0].toUpperCase()+answer.slice(1),change+'円','count');
-      const phrase=pick===0||pick===4?"Here's your change.":'Your change is '+answer+' hundred yen.';
-      cue(staff,6,phrase, pick===1?'yen':pick===3?'Your':'change',
-        phrase.startsWith('Here')?'おつりです。':'おつりは'+change+'円です。','change');
+      cue(staff,5,answer[0].toUpperCase()+answer.slice(1)+' hundred yen.',change+'円です。','count');
+      cue(staff,6,pick===1?'Here you go.':pick===3?'Thank you very much!':"Here's your change.",
+        pick===1?'はい、どうぞ。':pick===3?'どうもありがとうございます！':'おつりです。','change');
     }else{
-      if(pick===5)cue(guest,6,'Here you are.','are','はい、どうぞ。','exact');
-      else cue(guest,6,unit('Thank you.'),'Thank','ありがとう。','exact');
+      if(pick===5)cue(guest,6,'Here you are.','はい、どうぞ。','exact');
+      else cue(guest,6,unit('Thank you.'),'ありがとう。','exact');
     }
     const choices=[change/100];
     for(const n of TM.U.shuffle([1,2,3,4,5])){
@@ -96,7 +99,7 @@ const Service=(()=>{
     });
     text(c,'−',826,338,55);text(c,'=',1094,338,54);
     if(counting){
-      text(c,'おつりは いくら？　英語で タイプ！',960,453,41);
+      text(c,'おつりは？　○○ hundred yen.',960,453,41);
     }else if(exact){
       D.pill(c,675,408,570,84,'#bbf1ca');
       text(c,'Exact change!　ぴったり！',960,455,40);
@@ -113,26 +116,7 @@ const Service=(()=>{
   function draw(g,c,a){
     const counting=a.kind==='count';
     if(counting||a.phase===6)till(c,a);
-    if(a.phase===2)return;
     const recall=TM.mode()==='ja2en';
-    const blank=recall||counting;
-    const answer=blank?'_____':a.t;
-    const left=a.line.slice(0,a.pos), right=a.line.slice(a.pos+a.t.length);
-    const y=TM.settings.keyboard?607:631;
-    c.save();
-    const font=D.FONT_WORD(48,700);
-    c.font=font;
-    const widths=[left,answer,right].map(t=>c.measureText(t).width);
-    const w=widths.reduce((s,v)=>s+v,0);
-    c.translate(960,y);
-    const scale=Math.min(1,1280/(w+96));c.scale(scale,scale);
-    card(c,-w/2-42,-45,w+84,90,'#fffbef',36);
-    let x=-w/2;
-    [left,answer,right].forEach((t,i)=>{
-      D.text(c,t,x,0,{align:'left',font,color:i===1?'#007965':ink});
-      x+=widths[i];
-    });
-    c.restore();
     if(counting&&!recall&&!a.typer.errors&&!a.typer.pos){
       const cy=TM.settings.keyboard?740:814;
       a.choices.forEach((n,i)=>{

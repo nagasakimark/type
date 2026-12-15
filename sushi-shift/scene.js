@@ -8,7 +8,7 @@ async function buildShop(){
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-10,10,5.625,-5.625,.1,80);
   camera.position.set(0,13,30);
   camera.lookAt(0,1.45,0);
-  const renderer=new T.WebGLRenderer({antialias:true});
+  const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
   renderer.setSize(Math.min(1600,Math.max(960,innerWidth)),Math.min(1600,Math.max(960,innerWidth))*9/16);
   renderer.setClearColor(0xf7be75);
   const sun=new T.DirectionalLight(0xffebcd,1.93);
@@ -125,6 +125,25 @@ async function buildShop(){
   scene.traverse(m=>{
     if(m.isMesh && m.material!==shade){m.castShadow=true;m.receiveShadow=true}
   });
+  // Cache small transparent views of the same dishes for the moving plates.
+  function plateArt(){
+    const shots={},stage=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,20);
+    stage.add(new T.HemisphereLight(0xffffff,0xffe2c8,2),sun.clone());
+    cam.position.set(-2,3,5);cam.lookAt(0,0,0);
+    renderer.setSize(192,192);renderer.setClearColor(0,0);
+    for(const [key,name] of Object.entries({ramen:'Food_Ramen',sushi:'Food_SalmonNigiri',rice:'FoodIngredient_Rice',
+        egg:'Food_TamagoNigiri',tuna:'Food_MaguroNigiri',cucumber:'FoodIngredient_Cucumber',salmon:'Food_SalmonRoll'})){
+      const model=models[name].scene.clone();
+      model.scale.multiplyScalar(1.7/Math.max(...size(model).toArray()));
+      model.position.sub(box(model).getCenter(new T.Vector3()));
+      stage.add(model);renderer.render(stage,cam);stage.remove(model);
+      const sprite=document.createElement('canvas');sprite.width=sprite.height=192;
+      sprite.getContext('2d').drawImage(renderer.domElement,0,0);shots[key]=sprite;
+    }
+    renderer.setClearColor(0xf7be75,1);
+    return shots;
+  }
+  const plates=plateArt();
   // Expand the kitchen into the margins on classroom displays.
   let last=0,aspect=0;
   function resize(g){
@@ -140,8 +159,11 @@ async function buildShop(){
     return view;
   }
   return (g,ctx)=>{
+    g.plates=plates;
     const dt=Math.min(.1,g.t-last);last=g.t;
     const job=g.jobs[g.focus];
+    sun.color.setHex([0xffebcd,0xfff6ec,0xffad7d][g.level]);
+    sun.position.x=[-5,0,5][g.level];
     const view=resize(g), zoom=board(g,camera,dt);
     display.forEach(m=>m.visible=zoom<=.012 && !g.jobs.some(a=>a?.phase>=3));
     panda.play(g.demo?'Wave':job?.phase===2?(job.index===5?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
@@ -163,7 +185,7 @@ async function buildShop(){
       panda.pose(.08+.78*stroke);
       panda.mix.update(dt);
     }else panda.mix.update(dt);
-    for(const a of [helper,...diners,...seats.map(s=>s.guest)])a.mix.update(dt);
+    for(const a of [helper,...diners,...seats.map(s=>s.guest)])a.mix.update(dt*g.speed);
     renderer.render(scene,camera);
     ctx.drawImage(renderer.domElement,view.x,view.y,view.w,view.h);
   };

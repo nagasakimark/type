@@ -1,5 +1,5 @@
-// Three selectable typing targets. Keep the shared game's input, hints and records.
-TM.choice = function (game) {
+// Shared drawing and deck controls. Each scene owns its targets, clock and win condition.
+TM.field = function(game){
   const ink='#362740', cream='#fff5d8', X=i=>410+550*i;
   let c;
   function paint(f,s,w){
@@ -48,77 +48,82 @@ TM.choice = function (game) {
     })
   }
   const art={ink,cream,X,at,box,oval,poly,label,star,cat};
+
+  art.chip=(g,i,x,y,width,size=52)=>{
+    const t=g.cards[i],w=TM.draw.chipSize(c,t,size).w;
+    TM.draw.chip(c,x,y,t,{size,scale:Math.min(1,width/(1.1*w)),locked:g.pick===i,
+      accent:game.accent,dim:g.pick!==i&&(g.pinned||!!g.cards[g.pick].pos)});
+    if(g.hint&&t.item.hint){
+      box(x-width/2,y+51,width,37,17,ink,null);
+      label(t.item.hint,x,y+71,25,cream,width-16)
+    }
+  };
   function deal(g,i){
-    const others=g.cards.filter((v,j)=>j!==i);
-    const item=g.dealer.next({avoidFirst:new Set(others.map(t=>t.item.first))});
-    g.cards[i]=new TM.Typer(item)
+    const avoidFirst=new Set(g.cards.filter((v,j)=>i!==j).map(t=>t.item.first));
+    g.cards[i]=new TM.Typer(g.dealer.next({avoidFirst}))
   }
-  function select(g,i){
-    if(g.state!=='play'||g.cards[g.pick].pos||g.finish)return;
-    g.pick=i;g.pinned=true;TM.hint.focus=g.cards[i]
+  function focus(g,i,pin=false){
+    g.pick=i;g.pinned=pin;TM.hint.focus=g.cards[i]
+  }
+  function selectable(g){
+    return g.state==='play'&&!g.finish&&!TM.ui.isModalOpen()&&!g.cards[g.pick].pos
   }
   TM.game({...game,
     init(g){
       window.addEventListener('keydown',e=>{
-        if(TM.ui.isModalOpen()||g.state!=='play')return;
-        if(['ArrowLeft','ArrowRight'].includes(e.key)){
-          e.preventDefault();select(g,(g.pick+(e.key==='ArrowLeft'?2:1))%3)
-        }
+        if(!selectable(g)||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+        e.preventDefault();focus(g,(g.pick+(e.key==='ArrowLeft'?2:1))%3,true)
       });
       g.ctx.canvas.addEventListener('pointerdown',e=>{
+        if(!selectable(g))return;
         const v=g.vw(),x=v.x+e.clientX*v.w/innerWidth;
-        select(g,Math.max(0,Math.min(2,Math.round((x-X(0))/550))))
+        const xs=[0,1,2].map(i=>Math.abs(game.x(g,i)-x));
+        focus(g,xs.indexOf(Math.min(...xs)),true)
       })
     },
     reset(g){
-      g.cards=[];g.pick=1;g.pinned=false;g.finish=null;g.wait=0;g.pulse=0;
-      g.goal={gentle:10,normal:16,turbo:24}[g.diff]||16;
+      g.finish=null;g.cards=[];g.level=['gentle','normal','turbo'].indexOf(g.diff);
+      g.stopRound=result=>{
+        if(g.finish)return;
+        g.finish=result;g.rest=1.35;
+        if(result.win)g.fx.confetti(960,320,72)
+      };
+      game.begin(g);
       for(let i=0;i<3;i++)deal(g,i);
-      game.begin(g);TM.hint.focus=g.cards[1]
+      focus(g,game.suggest(g))
     },
-    nextKey:g=>g.cards?.[g.pick]?.nextReq(),
-    onBack(g){
-      g.cards[g.pick].pos=0;g.pinned=false
-    },
+    onBack(g){g.cards[g.pick].pos=0;g.pinned=false},
+    nextKey:g=>g.finish?null:g.cards[g.pick].nextReq(),
     onKey(g,k){
       if(g.finish)return;
-      if(!g.pinned&&!g.cards[g.pick].pos&&!g.cards[g.pick].wouldAccept(k)){
-        const j=g.cards.findIndex(t=>t.wouldAccept(k));if(j>=0)g.pick=j
+      let t=g.cards[g.pick];
+      if(!g.pinned&&!t.pos&&!t.wouldAccept(k)){
+        const i=g.cards.findIndex(v=>v.wouldAccept(k));if(i>=0)focus(g,i)
       }
-      const i=g.pick,t=g.cards[i];TM.hint.focus=t;
+      const i=g.pick;t=g.cards[i];
       const r=t.feed(k);g.keyResult(r);
+      if(r==='miss')return;
+      game.stroke(g,i,t);
       if(r!=='done')return;
       const bonus=game.complete(g,i,t);
-      g.wordDone(t,X(i),485,{bonus});g.fx.stars(X(i),500,12);
-      g.last=i;g.pulse=TM.settings.reduceMotion?0:1;g.pinned=false;
-      if(g.score.wordsDone>=g.goal){g.finish=game.result(g);g.wait=.95;return}
-      if(game.refreshAll)g.cards=[];
+      g.wordDone(t,null,null,{bonus});
+      if(g.finish)return;
+      if(game.refresh)g.cards=[];
       for(let j=0;j<3;j++)if(j===i||!g.cards[j])deal(g,j);
-      TM.hint.focus=g.cards[i]
+      focus(g,game.suggest(g))
     },
-    hud:g=>({progress:g.score.wordsDone/g.goal,right:game.status(g)}),
     update(g,dt){
-      g.pulse=Math.max(0,g.pulse-dt*2);
-      for(const t of g.cards)t.shake=Math.max(0,t.shake-3*dt);
-      if(g.live&&g.finish&&(g.wait-=dt)<=0)g.end(g.finish)
+      for(const t of g.cards)t.shake=Math.max(0,t.shake-dt*3);
+      if(!g.live)return;
+      game.step(g,dt);
+      if(g.finish&&(g.rest-=dt)<=0)g.end(g.finish)
     },
     draw(g,ctx){
       c=ctx;c.lineJoin=c.lineCap='round';
       game.scene(g,art);
-      if(g.demo)return;
-      g.cards.forEach((t,i)=>{
-        const size=60,w=TM.draw.chipSize(c,t,size).w;
-        TM.draw.chip(c,X(i),686,t,{size,scale:Math.min(1,450/w),accent:game.accent,
-          locked:g.pick===i,dim:g.pick!==i&&(g.pinned||!!g.cards[g.pick].pos)})
-        if(g.hint&&t.item.hint){
-          box(X(i)-224,754,448,56,28,ink,null);
-          label(t.item.hint,X(i),784,31,cream,421)
-        }
-      });
-      if(!TM.settings.keyboard){
-        box(475,928,970,69,34,ink,null);
-        label('ことばを タイプ！   ← →  えらぶ     Backspace  えらびなおす',960,965,31,'white',920)
+      if(g.finish){
+        box(450,400,1020,180,50,ink);label(g.finish.title,960,498,76,cream,960)
       }
     }
   })
-}
+};

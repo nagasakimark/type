@@ -116,6 +116,8 @@ async function buildShop(){
   }
   const panda=actor('Panda',0,0,-.46,3.98,0);
   const helper=actor('Chef_Female',-4.25,0,-2.46,3.72,-.35);
+  const server=actor('Rabbit_Purple',4.68,0,-1.1,3.43,-.42);
+  const garden=[-1,1].map(side=>place('Decoration_SakuraTree',side*6.38,0,-3.44,1.34));
   const diners=['Blond','Grey'].map((color,i)=>actor('Rabbit_'+color,i?8:-8,.25,-2.12,3.2,i?-.45:.45));
   const seats=['Cyan','Pink'].map((color,i)=>{
     const side=i?1:-1;
@@ -131,12 +133,42 @@ async function buildShop(){
     stage.add(new T.HemisphereLight(0xffffff,0xffe2c8,2),sun.clone());
     cam.position.set(-2,3,5);cam.lookAt(0,0,0);
     renderer.setSize(192,192);renderer.setClearColor(0,0);
-    for(const [key,name] of Object.entries({ramen:'Food_Ramen',sushi:'Food_SalmonNigiri',rice:'FoodIngredient_Rice',
-        egg:'Food_TamagoNigiri',tuna:'Food_MaguroNigiri',cucumber:'FoodIngredient_Cucumber',salmon:'Food_SalmonRoll'})){
-      const model=models[name].scene.clone();
-      model.scale.multiplyScalar(1.7/Math.max(...size(model).toArray()));
-      model.position.sub(box(model).getCenter(new T.Vector3()));
-      stage.add(model);renderer.render(stage,cam);stage.remove(model);
+    function dish(id){
+      const names=['SalmonRoll','MaguroNigiri','Roll','TamagoNigiri',null,'SalmonNigiri','EbiNigiri','OctopusNigiri',null,null,'SeaUrchinRoll',null];
+      if(names[id])return models['Food_'+names[id]].scene.clone();
+      const group=new T.Group();
+      function part(geo,color,x,y,z){
+        const o=new T.Mesh(geo,new T.MeshStandardMaterial({color,flatShading:true}));
+        o.position.set(x,y,z);group.add(o);return o;
+      }
+      const disc=(r,h,color,y)=>part(new T.CylinderGeometry(r,r,h,14),color,0,y,0);
+      if(id===4){
+        disc(.47,.46,0x222b31,0);disc(.415,.47,0xfff6d8,0);
+        part(new T.BoxGeometry(.39,.48,.39),0xf52e4c,0,0,0);
+        group.rotation.x=.65;
+      }else if(id===11){
+        disc(.49,.54,0x263638,0);
+        for(let i=0;i<19;i++){
+          const r=.092*Math.sqrt(i);
+          part(new T.IcosahedronGeometry(.119,1),i%2?0xff6123:0xff391a,Math.cos(i*2.4)*r,.395-r*.21,Math.sin(i*2.4)*r);
+        }
+      }else{
+        const color=Kitchen.menu[id].color;
+        part(new T.SphereGeometry(.5,14,8),0xfff8de,0,0,0).scale.set(.79,.5,1.42);
+        part(new T.BoxGeometry(.81,.17,1.46),color,0,.21,0);
+        for(let i=-3;i<=3;i++)part(new T.BoxGeometry(.8,.025,.04),id===8?0xe3dfea:0x58291f,0,.3,i*.19).rotation.y=.14;
+        part(new T.BoxGeometry(.82,.55,.19),0x232f34,0,.043,0);
+      }
+      return group;
+    }
+    const entries=Kitchen.menu.map((_,i)=>[i,dish(i)]);
+    entries.push(['tree',models.Decoration_SakuraTree.scene.clone()],
+      ['chef',T.SkeletonUtils.clone(helper.obj)],['server',T.SkeletonUtils.clone(server.obj)]);
+    for(const [key,model] of entries){
+      const holder=new T.Group();holder.add(model);
+      holder.scale.setScalar(1.82/Math.max(...size(holder).toArray()));
+      holder.position.sub(box(holder).getCenter(new T.Vector3()));
+      stage.add(holder);renderer.render(stage,cam);stage.remove(holder);
       const sprite=document.createElement('canvas');sprite.width=sprite.height=192;
       sprite.getContext('2d').drawImage(renderer.domElement,0,0);shots[key]=sprite;
     }
@@ -169,6 +201,11 @@ async function buildShop(){
     panda.play(g.demo?'Wave':job?.phase===2?(job.index===5?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
     panda.obj.position.x+=((g.demo||zoom>.01?0:(g.focus?1:-1)*1.45)-panda.obj.position.x)*dt*6;
     panda.obj.rotation.y=g.demo||zoom>.01?0:(g.focus?1:-1)*.38;
+    helper.obj.visible=g.demo||g.owned[0];
+    server.obj.visible=g.owned[1];
+    server.play(g.jobs.every(Boolean)?'Wave':'Idle');
+    server.obj.rotation.y=-.55+.22*Math.sin(g.t);
+    garden.forEach(tree=>tree.visible=g.owned[2]);
     helper.obj.rotation.y=.38+Math.sin(g.t*.85)*.48;
     for(const a of diners)a.play('Sitting_Eating');
     seats.forEach(({guest,side},i)=>{
@@ -185,7 +222,7 @@ async function buildShop(){
       panda.pose(.08+.78*stroke);
       panda.mix.update(dt);
     }else panda.mix.update(dt);
-    for(const a of [helper,...diners,...seats.map(s=>s.guest)])a.mix.update(dt*g.speed);
+    for(const a of [helper,server,...diners,...seats.map(s=>s.guest)])a.mix.update(dt*g.speed);
     renderer.render(scene,camera);
     ctx.drawImage(renderer.domElement,view.x,view.y,view.w,view.h);
   };

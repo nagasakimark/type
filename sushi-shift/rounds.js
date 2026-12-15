@@ -1,4 +1,4 @@
-// Three services with a conveyor challenge and a choice of perk between them.
+// Three services with a conveyor challenge and a restaurant shop between them.
 const Rounds=(()=>{
   const D=TM.draw,ink=TM.C.ink,gold='#ffce49',mint='#54dfbc';
   const stages=[
@@ -22,48 +22,16 @@ const Rounds=(()=>{
     g.belt=[];g.lock=null;g.pace=g.adapt.demand;
     TM.hint.reset();
   }
-  function bonus(g){
-    g.breakMode='belt';g.caught=0;g.lock=null;
-    g.beltTime=0;
-    g.crossing=TM.U.clamp(10/g.adapt.demand,5,16)*(TM.mode()==='ja2en'?1.3:1);
-    const words=TM.U.shuffle(g.level?['salmon','rice','egg','tuna','cucumber']:['sushi','ramen','egg','cucumber']);
-    g.belt=words.map((word,i)=>{
-      const w=TM.data.words[word];
-      return {x:2200,start:i*.29,word,typer:new TM.Typer({...w,kind:'word',hint:w.ja,q:w.ja,first:word[0],len:word.length,words:1})};
-    });
-    TM.hint.reset();TM.sfx.star(2);
-  }
+  const bonus=Belt.start,feed=Belt.feed;
   function advance(g,dt){
-    if(g.breakMode!=='belt')return;
-    g.beltTime+=dt*g.speed/g.crossing;
-    for(const plate of g.belt){
-      plate.x=1700-1640*(g.beltTime-plate.start);
-      plate.typer.shake=Math.max(0,plate.typer.shake-3*dt);
-      if(plate.x<115&&plate===g.lock)g.lock=null;
-    }
-    g.belt=g.belt.filter(p=>p.x>=115);
-    if(!g.belt.length){
-      g.breakMode='upgrade';
-      TM.sfx.star(1);TM.hint.reset();
-    }
+    if(g.breakMode==='belt')Belt.advance(g,dt);
+    else g.shopTime=Math.max(0,g.shopTime-dt);
   }
   function next(g){
     if(g.pour)return null;
-    if(g.breakMode==='upgrade')return g.devBot?'1':null;
-    if(g.breakMode==='belt')return (g.lock||g.belt.find(p=>p.x<=1700))?.typer.nextReq();
+    if(g.breakMode==='shop')return g.devBot?'0':null;
+    if(g.breakMode==='belt')return Belt.next(g);
     return g.jobs[g.focus]?.typer.nextReq();
-  }
-  function feed(g,k){
-    const p=g.lock||g.belt.find(p=>p.x<=1700&&p.typer.wouldAccept(k));
-    if(!p)return;
-    g.lock=p;
-    const r=p.typer.feed(k);g.keyResult(r);
-    if(r==='done'){
-      g.wordDone(p.typer,p.x,620,{bonus:2});
-      g.score.add(100);g.caught++;g.lock=null;
-      g.fx.stars(p.x,540,12);
-      g.belt=g.belt.filter(a=>a!==p);
-    }
   }
   function label(c,t,x,y,size,color='#fff'){
     D.text(c,t,x,y,{size,color});
@@ -110,44 +78,17 @@ const Rounds=(()=>{
     label(c,p.done?(p.hit?'Perfect!   +250':'ドリンク 完成！'):'緑の わくで  Enter  を押そう！',960,834,53,p.hit?gold:'#fff');
   }
   function draw(g,c){
+    document.body.classList.toggle('shopping',g.breakMode==='shop');
+    document.body.classList.toggle('conveyor',g.breakMode==='belt');
     if(g.demo)return;
     if(g.pour){glass(g,c);return}
     const stage=stages[g.level];
     const v=g.vw();
     if(g.breakMode){
-      c.fillStyle='rgba(28,21,53,.72)';c.fillRect(v.x,v.y,v.w,v.h);
-      if(g.breakMode==='belt'){
-        label(c,'↓  '+g.speed+'×  ↑',1660,266,37,gold);
-        label(c,'ROUND '+(g.level+1)+' CLEAR!',960,193,82,gold);
-        label(c,'回転ずしボーナス！  流れる ことばを タイプ',960,295,49);
-        c.fillStyle='#382e4d';c.fillRect(v.x,355,v.w,340);
-        for(let i=-1;i<18;i++){
-          const x=i*130-(g.beltTime*1640)%130;
-          c.fillStyle='#706580';c.fill(D.P.rr(x,374,122,302,12));
-        }
-        for(const p of g.belt){
-          if(p.x>1700)continue;
-          const x=p.x;
-          c.beginPath();c.ellipse(x,502,168,89,0,0,2*Math.PI);
-          c.fillStyle=p===g.lock?gold:mint;c.fill();c.lineWidth=7;c.strokeStyle=ink;c.stroke();
-          c.beginPath();c.ellipse(x,488,138,61,0,0,2*Math.PI);c.fillStyle='#fff8e9';c.fill();
-          c.drawImage(g.plates[p.word],x-104,365,208,208);
-          const size=Math.min(47,47*310/D.chipSize(c,p.typer,47).w);
-          D.chip(c,x,610,p.typer,{size,accent:'#087b6d'});
-        }
-        label(c,'★ '+g.caught+'  ×  100 pt',960,732,53,gold);
-      }else{
-        const upcoming=stages[g.level+1];
-        label(c,'ROUND '+(g.level+2)+'   '+upcoming[0],960,210,85,gold);
-        label(c,upcoming[2],960,314,47);
-        label(c,'次の ラウンドの パワーアップを 選ぼう！',960,422,44);
-        for(const i of [0,1]){
-          const x=585+750*i;
-          c.fillStyle=i?gold:mint;c.fill(D.P.rr(x-340,485,680,240,46));
-          label(c,i?'2   Bonus tips':'1   Extra time',x,566,57,ink);
-          label(c,i?'ノーミスで +100 点':'待ち時間が 50% アップ',x,659,38,ink);
-        }
-        label(c,'1  または  2  キーで スタート',960,770,39);
+      if(g.breakMode==='belt')Belt.draw(g,c);
+      else{
+        c.fillStyle='rgba(22,17,46,.87)';c.fillRect(v.x,v.y,v.w,v.h);
+        Market.draw(g,c);
       }
     }else{
       pill(c,294,179,450,66);

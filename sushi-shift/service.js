@@ -47,7 +47,7 @@ const Service=(()=>{
     cue(guest,1,requests[dialogue],ja+meanings[dialogue]);
     const prep=(t,meaning)=>cue('料理',2,t,meaning,'prep');
     prep('rice','ご飯');
-    prep(word,TM.data.words[word].ja);
+    prep(word,dish>=6?ja:TM.data.words[word].ja);
     prep(food.roll?'roll':'press',food.roll?'巻く':'にぎる');
     prep('cut','切る');
     if(drink){

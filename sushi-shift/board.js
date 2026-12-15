@@ -49,6 +49,13 @@ function makeBoard(T,scene){
       const stripe=block(fish,x,.345,0,.062,.008,.58,0xffdab2);
       stripe.rotation.y=.24;
     });
+    block(fish,0,.19,0,.97,.36,.105,nori);
+    const boat=group(part);
+    mesh(boat,new T.CylinderGeometry(.29,.27,.38,14),nori,0,.19,0).scale.x=1.6;
+    for(let j=0;j<13;j++){
+      const r=.061*Math.sqrt(j);
+      mesh(boat,new T.IcosahedronGeometry(.083,0),0xff6621,Math.cos(j*2.4)*r*1.53,.426-r*.21,Math.sin(j*2.4)*r);
+    }
   }
   // Each seat gets an independent copy of the cooked pieces and materials.
   const plates=[-1,1].map(side=>{
@@ -79,11 +86,17 @@ function makeBoard(T,scene){
     const p=order.prep,recipe=Kitchen.menu[order.dish],wrap=recipe.roll;
     const bounds=[-1.16,...p.bad.map((b,i)=>(i-1)*.58+(i%2?-1:1)*b*.105),1.16];
     parts.children.forEach((part,j)=>{
-      const [roll,fish]=part.children;
-      const center=roll.children[2], [,fillet,...lines]=fish.children;
-      roll.visible=wrap;fish.visible=!wrap;
+      const [roll,fish,boat]=part.children;
+      const center=roll.children[2], [,fillet,line1,line2,strap]=fish.children;
+      boat.visible=order.dish>=10;
+      if(boat.visible)boat.children.slice(1).forEach((m,i)=>m.material.color.setHex(order.dish===10?0xffab19:i%2?0xff421c:0xff712a));
+      roll.visible=wrap;fish.visible=!wrap&&!boat.visible;
+      strap.visible=[3,7,8,9].includes(order.dish);
       center.material.color.setHex(recipe.color);fillet.material.color.setHex(recipe.color);
-      lines.forEach(l=>l.visible=recipe.word==='salmon');
+      [line1,line2].forEach(l=>{
+        l.visible=[5,6,7,9].includes(order.dish);
+        l.material.color.setHex(order.dish===9?0x532517:0xffe6ce);
+      });
       const bad=p.bad[Math.min(j,2)],split=j<n||done;
       const offset=split?(j-1.5)*.16:0;
       part.position.set((bounds[j]+bounds[j+1])/2+offset,0,split?bad*.125:0);

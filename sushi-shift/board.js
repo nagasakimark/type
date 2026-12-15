@@ -61,7 +61,12 @@ function makeBoard(T,scene){
     portion.position.y=.11;
     portion.traverse(o=>{if(o.isMesh)o.material=o.material.clone()});
     plate.add(portion);
-    return {side,plate,portion};
+    const cup=group(scene);
+    cup.position.set(side*1.43,1.936,.79);
+    mesh(cup,new T.CylinderGeometry(.245,.195,.49,12),0xfff6dd,0,.245,0);
+    mesh(cup,new T.CylinderGeometry(.242,.238,.074,12),0x297975,0,.355,0);
+    const liquid=mesh(cup,new T.CylinderGeometry(.207,.207,.017,12),white,0,.49,0);
+    return {side,plate,portion,cup,liquid};
   });
   const blade=group(base);
   block(blade,0,.146,-.04,.042,.26,1.04,0xb6c7d3);
@@ -100,9 +105,14 @@ function makeBoard(T,scene){
     target.set(0,1.45+zoom*.66,1.1*zoom);
     camera.position.set(-3.7*zoom,13+zoom*14,30-zoom*9);
     camera.lookAt(target);camera.updateProjectionMatrix();
-    plates.forEach(({side,plate,portion},i)=>{
+    plates.forEach(({side,plate,portion,cup,liquid},i)=>{
       const order=g.jobs[i];
       plate.visible=order?.phase>=3 && zoom<.24;
+      cup.visible=plate.visible && !!order.drink && order.phase>=4;
+      if(cup.visible){
+        liquid.material.color.setHex(order.drink.color);
+        cup.position.z=.79+.36*Math.min(1,order.phase===4?order.since*3:1);
+      }
       if(!plate.visible)return;
       arrange(portion,order,3,true);
       const delivery=order.phase>=4?Math.min(1,order.since*2.2):0;

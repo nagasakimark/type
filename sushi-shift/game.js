@@ -1,40 +1,26 @@
 (() => {
   'use strict';
-  const unit='nh5-u6', lesson=TM.data.decks[unit], D=TM.draw;
+  const unit='nh5-u6', D=TM.draw;
   // Keep this lesson local to the page. Never overwrite the Arcade's saved selection.
   TM.deck.ids=()=>[unit];
   const menu=Kitchen.menu;
   const colors=['#26cfad','#ff7795'];
-  const staff='店員', guest='お客さん', cook='料理';
-  function ticket(dish,diff,polite){
-    const {word,order,ja,price}=menu[dish];
-    const sentence=t=>lesson.sentences.find(s=>s.t===t);
-    const request=sentence(polite?"I'd like spaghetti, please.":"I'd like pizza.");
-    const sample=polite?'spaghetti':'pizza';
-    const rows=[
-      [staff,sentence('What would you like?')],
-      [guest,{t:request.t.replace(sample,order),ja:request.ja.replace(polite?'スパゲッティ':'ピザ',ja)}],
-      [cook,TM.data.words[word]],
-      [staff,sentence('Here you are.')],
-      [guest,sentence('How much is it?')],
-      [staff,sentence(price===500?"It's five hundred yen.":"It's eight hundred yen.")],
-      [guest,sentence('Thank you.')]
-    ];
-    // Keep all four cooking prompts in the preparation phase.
-    rows.forEach((row,phase)=>row.push(phase));
-    rows.splice(2,0,[cook,TM.data.words.rice,2]);
-    rows.splice(4,0,[cook,TM.data.words.sushi,2],[cook,TM.data.words.cut,2]);
-    const steps=rows.map(([role,r,phase])=>{
-      const t=r.t,first=t[0].toLowerCase();
-      const item={...r,first,hint:r.ja,q:r.ja,kind:role===cook?'word':'sentence',words:t.split(' ').length,len:TM.typedLen(t)};
-      return {role,phase,typer:new TM.Typer(item)};
+  function ticket(dish,diff,serial,drink,dialogue){
+    const {rows,...bill}=Service.make(dish,serial,drink,dialogue);
+    const steps=rows.map(row=>{
+      const {t,meaning:ja}=row;
+      const item={t,ja,hint:ja,q:ja,first:t[0].toLowerCase(),kind:t.includes(' ')?'sentence':'word',
+        words:t.split(' ').length,len:TM.typedLen(t)};
+      if(row.kind==='count')item.q='おつりは？';
+      return {...row,typer:new TM.Typer(item)};
     });
-    const limit=steps.reduce((n,s)=>n+s.typer.item.len,0)*(diff==='turbo'?.72:1.55)*(TM.mode()==='ja2en'?1.65:1);
-    return {prep:Kitchen.start(),steps,index:0,dish,price,age:0,since:0,limit,time:limit,...steps[0]};
+    const limit=steps.reduce((n,s)=>n+s.typer.item.len,0)*(diff==='turbo'?.72:1.55)*(TM.mode()==='ja2en'?1.65:1)+12;
+    return {prep:Kitchen.start(),steps,index:0,dish,...bill,age:0,since:0,limit,time:limit,...steps[0]};
   }
   function arrive(g,i){
     if(!g.menu.length)g.menu=TM.U.shuffle(menu.map((_,i)=>i));
-    const order=ticket(g.menu.pop(),g.diff,g.serial++%2===1);
+    const serial=g.serial++;
+    const order=ticket(g.menu.pop(),g.diff,serial,g.sides[serial%6],g.dialogues[serial%6]);
     g.jobs[i]=order;
     if(!g.jobs[g.focus])g.focus=i;
   }
@@ -43,7 +29,7 @@
     const x=i?1350:570;
     if(sold){
       g.sales++;g.quality+=order.prep.quality;
-      g.cash+=order.price;
+      g.cash+=order.paid-order.change;
       g.fx.pop(x,510,'¥'+order.price,{size:80,color:TM.C.gold});
       g.fx.stars(x,550,20);
       TM.sfx.star(2);
@@ -80,6 +66,13 @@
     }
     if(r!=='done')return;
     g.wordDone(a.typer,g.focus?1310:610,675);
+    if(a.kind==='count'){
+      if(!a.typer.errors){
+        g.score.add(50);
+        g.fx.pop(960,165,'Perfect! +50',{size:55,color:TM.C.gold});
+      }
+      TM.sfx.star(1);
+    }
     if(!a.typer.errors){
       const other=g.jobs[1-g.focus];
       if(other)other.time=Math.min(other.limit,other.time+4);
@@ -121,6 +114,10 @@
     D.pill(c,-205,-79,75,75,TM.C.ink);
     D.text(c,String(i+1),-168,-39,{size:53,color:'#fff'});
     D.text(c,menu[a.dish].ja+'  ¥'+a.price,38,-37,{size:menu[a.dish].ja.length>4?31:39});
+    if(a.drink){
+      D.pill(c,-150,-155,300,59,TM.C.ink,{stroke:TM.C.ink,lw:4});
+      D.text(c,a.drink.ja+' +¥'+a.drink.price,0,-123,{size:32,color:'#fff'});
+    }
     for(let j=0;j<a.steps.length;j++)D.pill(c,-188+j*385/a.steps.length,13,335/a.steps.length,16,j<a.index?TM.C.ink:j===a.index?'#ffc43c':'#ffffff99');
     D.pill(c,-190,48,380,24,TM.C.ink);
     const pct=a.time/a.limit;
@@ -136,12 +133,14 @@
     const color=colors[g.focus],x=960;
     if(a.phase===2||a.phase===3)Kitchen.hud(g,c,a);
     else {
-    const actor=a.role===guest?(g.focus?1315:605):960;
+    const actor=a.role==='お客さん'?(g.focus?1315:605):960;
     D.pill(c,actor-127,146,254,65,color,{stroke:TM.C.ink,lw:6});
     D.text(c,(g.focus+1)+'  '+a.role,actor,183,{size:38});
     }
+    const choosing=Service.draw(g,c,a);
+    if(choosing)return;
     const width=D.chipSize(c,a.typer,65).w;
-    D.chip(c,x,TM.settings.keyboard?716:818,a.typer,{size:65,scale:Math.min(1,792/width),accent:'#087b6d',locked:true,hint:false});
+    D.chip(c,x,TM.settings.keyboard?742:818,a.typer,{size:65,scale:Math.min(1,792/width),accent:'#087b6d',locked:true,hint:false});
     if(!TM.settings.keyboard && TM.mode()!=='ja2en')D.text(c,a.typer.item.ja,x,933,{size:37,color:'#fff',outline:11});
     if(!TM.settings.keyboard)D.text(c,'1 ・ 2　注文を きりかえ',x,1020,{size:32,color:'#fff',outline:10});
   }
@@ -159,12 +158,14 @@
       init(g){if(g.state==='countdown')queueMicrotask(g.restart)},
       id:'sushi-shift',name:'Sushi Shift',accent:'#ff705e',bg:'#edb87c',
       tagline:'おすし屋さんで 英語に チャレンジ！',
-      howto:['店員と お客さん、両方の セリフを タイプ！','ご飯 → 具 → すし → カット！ 一定の リズムで 打とう。速くなくても だいじょうぶ！','ミスを すると 切り口が ずれるよ。料理は 100点満点で ボーナスは その２倍！','1・2 キーで 注文を 切りかえよう。ミスなしで もう一人の 待ち時間が のびるよ。','３人 帰ると 閉店。ゆっくり モードは 時間制限なし！'],
+      howto:['店員と お客さんの 英語を 読んで、緑の ところだけ タイプ！','おつりは おあずかり − お会計。200円なら two と打とう。ミスなしで 50点！','ご飯 → 具 → すし → カット！ 一定の リズムで 打とう。速くなくても だいじょうぶ！','ミスを すると 切り口が ずれるよ。料理は 100点満点で ボーナスは その２倍！','1・2 キーで 注文を 切りかえよう。ミスなしで もう一人の 待ち時間が のびるよ。','３人 帰ると 閉店。ゆっくり モードは 時間制限なし！'],
       music:TM.audio.song({bpm:112,roots:[43,38,40,36],chords:[[55,59,62],[54,57,62],[55,59,64],[55,60,64]],
         lead:[74,null,76,79,81,null,79,null,76,74,null,71,74,null,null,null,79,null,76,74,71,null,69,null,67,69,71,null,74,null,null,null],wave:'sine',drums:false}),
       reset(g){
         g.quality=g.serial=g.sales=g.cash=g.lost=g.focus=0;
         g.goal=g.diff==='gentle'?3:g.diff==='turbo'?6:4;
+        g.sides=Service.shift();
+        g.dialogues=TM.U.shuffle([0,1,2,3,4,5]);
         g.jobs=[null,null];// Alternate maki and nigiri so short shifts always include both.
         const rolls=TM.U.shuffle([0,2,4]),nigiri=TM.U.shuffle([1,3,5]);
         g.menu=rolls.flatMap((id,i)=>[id,nigiri[i]]).reverse();

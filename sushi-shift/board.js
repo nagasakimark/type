@@ -27,16 +27,19 @@ function makeBoard(T,scene,showSpecial){
   for(let i=0;i<18;i++)rod(mat,0,.031,(i-8.5)*.079,.038,2.83,0xd29a4d);
   for(const x of [-1.28,1.28])block(mat,x,.058,0,.024,.013,1.43,white);
   const bands=Array.from({length:24},(_,i)=>{
-    const band=group(flat);
-    const wrap=block(band,0,0,0,2.33,.029,.069,i%2?0x263939:nori);
-    const rice=block(band,0,.061,0,2.28,.1,.067,white);
     const grains=[];
-    for(let j=0;j<7;j++){
-      const x=((i*31+j*13)%89)/89*2.16-1.08;
-      grains.push(block(band,x,.112,0,.083,.019,.041,0xf0dfbe));
-    }
-    return {band,wrap,rice,grains};
+    for(let j=0;j<7;j++)grains.push(((i*31+j*13)%89)/89*2.16-1.08);
+    return {band:new T.Object3D(),grains};
   });
+  // The sheet, rice and 168 grains are three instanced draws.
+  function batch(w,h,d,color,count){
+    const o=new T.InstancedMesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,flatShading:true}),count);
+    o.frustumCulled=false;flat.add(o);return o;
+  }
+  const sheets=batch(2.33,.029,.069,0xffffff,24),rices=batch(2.28,.1,.067,white,24),specks=batch(.083,.019,.041,0xf0dfbe,168);
+  bands.forEach((_,i)=>sheets.setColorAt(i,new T.Color(i%2?0x263939:nori)));
+  const local=new T.Matrix4(),hidden=new T.Matrix4().makeScale(0,0,0);
+  let laid='';
   const filling=block(flat,0,.285,0,2.29,.18,.23,white);
   for(let i=0;i<4;i++){
     const part=group(slices),roll=group(part),fish=group(part);
@@ -171,19 +174,26 @@ function makeBoard(T,scene,showSpecial){
     const spread=stage===0?.04+.96*progress:1;
     const loaded=stage===1?progress:stage>1?1:0;
     flat.position.y=wrap?.087:.03;
-    if(!cut)bands.forEach(({band,wrap:sheet,rice,grains},i)=>{
+    sheets.visible=wrap;
+    const shape=[wrap,curl,spread,!wrap&&stage===2?progress:0].join();
+    if(!cut&&laid!==shape){laid=shape;bands.forEach(({band,grains},i)=>{
       const u=(i+.5)/24-.5,theta=u*Math.PI*2*curl;
       const radius=.25/Math.max(.0001,curl);
       band.position.set(0,radius*(1-Math.cos(theta)),curl>.0001?radius*Math.sin(theta):u*1.57);
       band.rotation.x=-theta;
-      sheet.visible=wrap;
-      rice.scale.x=spread;rice.position.x=(spread-1)*1.14;
-      grains.forEach(m=>m.visible=m.position.x<2.28*spread-1.14);
       if(!wrap){
         band.position.z=u*(.92-.4*(stage===2?progress:0));
         band.position.y=.03;
       }
+      band.updateMatrix();
+      sheets.setMatrixAt(i,band.matrix);
+      local.makeScale(spread,1,1).setPosition((spread-1)*1.14,.061,0).premultiply(band.matrix);
+      rices.setMatrixAt(i,local);
+      grains.forEach((x,j)=>specks.setMatrixAt(i*7+j,x<2.28*spread-1.14?
+        local.makeTranslation(x,.112,0).premultiply(band.matrix):hidden));
     });
+      for(const o of [sheets,rices,specks])o.instanceMatrix.needsUpdate=true;
+    }
     filling.visible=loaded>0;
     filling.material.color.setHex(recipe.color);
     filling.scale.set(loaded,wrap?1:.77,wrap?1:2.57);

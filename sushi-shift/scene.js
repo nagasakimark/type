@@ -22,7 +22,7 @@ async function buildShop(){
   sun.shadow.bias=-.00025;
   const ambient=new T.HemisphereLight(0xfffaff,0xffcca3,1.55);
   scene.add(sun,ambient);
-  const lights=[];
+  const lights=[],still=new Set();
   const halo=document.createElement('canvas');halo.width=halo.height=128;
   const h=halo.getContext('2d'),fade=h.createRadialGradient(64,64,0,64,64,64);
   fade.addColorStop(0,'#ffed9dbb');fade.addColorStop(.4,'#ff893c4d');fade.addColorStop(1,'#ff650000');
@@ -48,7 +48,7 @@ async function buildShop(){
       const seat=new T.Mesh(new T.CylinderGeometry(.59,.59,.15,24),new T.MeshStandardMaterial({color:0xbb1e24}));
       seat.position.set(x,.89,z);scene.add(seat);
     }
-    scene.add(obj);
+    scene.add(obj);still.add(obj);
     return obj;
   }
   const env=(n,...args)=>place('Environment_'+n,...args);
@@ -140,6 +140,45 @@ async function buildShop(){
     const guest=actor('Rabbit_'+color,side*3.7,.36,3.38,3.48,-side*2.3);
     return {guest,side};
   });
+  // Join the furniture that never moves into one mesh per material.
+  function bake(){
+    const sets=new Map();
+    scene.updateMatrixWorld(true);
+    for(const obj of still)obj.traverse(m=>{
+      if(!m.isMesh||m.isSkinnedMesh||Array.isArray(m.material)||m.matrixWorld.determinant()<0)return;
+      const src=m.geometry,geo=new T.BufferGeometry();
+      for(const [name,a] of Object.entries(src.attributes)){
+        const n=a.itemSize,out=new Float32Array(a.count*n);
+        for(let i=0;i<a.count;i++)for(let k=0;k<n;k++)out[i*n+k]=a.getComponent(i,k);
+        geo.setAttribute(name,new T.BufferAttribute(out,n));
+      }
+      geo.setIndex(src.index?Array.from(src.index.array):Array.from({length:src.attributes.position.count},(_,i)=>i));
+      geo.applyMatrix4(m.matrixWorld);
+      const key=m.material.uuid+Object.entries(geo.attributes).map(([n,a])=>n+a.itemSize).sort();
+      if(!sets.has(key))sets.set(key,[]);
+      sets.get(key).push({m,geo});
+    });
+    for(const parts of sets.values()){
+      if(parts.length<2)continue;
+      const geo=new T.BufferGeometry(),index=[];
+      let base=0;
+      for(const {geo:g} of parts){
+        for(const i of g.index.array)index.push(i+base);
+        base+=g.attributes.position.count;
+      }
+      for(const [name,a] of Object.entries(parts[0].geo.attributes)){
+        const out=new Float32Array(base*a.itemSize);
+        let at=0;
+        for(const {geo:g} of parts){out.set(g.attributes[name].array,at);at+=g.attributes[name].array.length}
+        geo.setAttribute(name,new T.BufferAttribute(out,a.itemSize));
+      }
+      geo.setIndex(index);
+      scene.add(new T.Mesh(geo,parts[0].m.material));
+      for(const {m} of parts)m.removeFromParent();
+    }
+  }
+  for(const o of [...display,...garden])still.delete(o);
+  bake();
   scene.traverse(m=>{
     if(m.isMesh && m.material!==shade){m.castShadow=true;m.receiveShadow=true}
   });
@@ -194,13 +233,22 @@ async function buildShop(){
   }
   const plates=plateArt();
   // Expand the kitchen into the margins on classroom displays.
-  let last=0,aspect=0;
+  let last=0,aspect=0,frames=0,shaken=false;
+  // The browser layers this canvas under the text, so no frame is copied.
+  const shop3d=renderer.domElement;
+  shop3d.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;display:block';
+  document.body.prepend(shop3d);
+  // Shadows refresh on alternate frames. Both lighting setups compile up front.
+  renderer.shadowMap.autoUpdate=false;
+  renderer.compile(scene,camera);
+  lights.forEach(l=>l.bulb.visible=false);
+  renderer.compile(scene,camera);
   function resize(g){
     const view=g.vw();
     if(aspect!==view.w/view.h){
       aspect=view.w/view.h;
       const width=Math.min(1600,Math.max(960,innerWidth));
-      renderer.setSize(width,Math.min(1440,Math.round(width/aspect)));
+      renderer.setSize(width,Math.min(1440,Math.round(width/aspect)),false);
       camera.left=-view.w/192;camera.right=-camera.left;
       camera.top=view.h/192;camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
@@ -209,6 +257,16 @@ async function buildShop(){
   }
   return (g,ctx)=>{
     g.plates=plates;
+    const before=aspect,view=resize(g);
+    ctx.clearRect(view.x-20,view.y-20,view.w+40,view.h+40);
+    if(shaken||g.fx.shakeT>0){
+      const m=ctx.getTransform(),k=innerWidth/ctx.canvas.width;
+      shaken=g.fx.shakeT>0;
+      shop3d.style.transform=shaken?`translate(${(m.e+view.x*m.a)*k}px,${(m.f+view.y*m.d)*k}px)`:'';
+    }
+    // Hold the last picture while paused, and slow it down behind full-screen panels.
+    frames++;
+    if(before===aspect&&(g.t===last||(g.breakMode&&g.breakMode!=='close'&&frames%3)))return;
     const dt=Math.min(.1,g.t-last);last=g.t;
     const job=g.jobs[g.focus];
     const night=g.level===2;
@@ -220,9 +278,10 @@ async function buildShop(){
     for(const {bulb,glow} of lights){
       bulb.intensity+=((night?6.8:0)-bulb.intensity)*blend;
       glow.material.opacity=bulb.intensity/12;
+      bulb.visible=night||bulb.intensity>.02;
     }
     sun.position.x=[-5,0,5][g.level];
-    const view=resize(g), zoom=board(g,camera,dt);
+    const zoom=board(g,camera,dt);
     display.forEach(m=>m.visible=zoom<=.012 && !g.jobs.some(a=>a?.phase>=3));
     panda.play(g.demo?'Wave':job?.phase===2?(job.index===5&&job.dish<12?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
     panda.obj.position.x+=((g.demo||zoom>.01?0:(g.focus?1:-1)*1.45)-panda.obj.position.x)*dt*6;
@@ -250,7 +309,7 @@ async function buildShop(){
       panda.mix.update(dt);
     }else panda.mix.update(dt);
     for(const a of [helper,server,...diners,...seats.map(s=>s.guest)])a.mix.update(dt*g.speed);
+    if(before!==aspect||g.breakMode||frames%2)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
-    ctx.drawImage(renderer.domElement,view.x,view.y,view.w,view.h);
   };
 }

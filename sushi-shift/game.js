@@ -1,185 +1,168 @@
-'use strict';
-// Each menu entry supplies the order, its translation and two preparation steps.
-const menu = [
-  ['SalmonNigiri','salmon sushi','サーモン','Shape the rice.','ご飯をにぎる。','Add the salmon.','サーモンをのせる。'],
-  ['EbiNigiri','shrimp sushi','えび','Shape the rice.','ご飯をにぎる。','Add the shrimp.','えびをのせる。'],
-  ['MaguroNigiri','tuna sushi','まぐろ','Shape the rice.','ご飯をにぎる。','Add the tuna.','まぐろをのせる。'],
-  ['TamagoNigiri','egg sushi','たまご','Shape the rice.','ご飯をにぎる。','Add the egg.','たまごをのせる。'],
-  ['SalmonRoll','a salmon roll','サーモン巻き','Spread the rice.','ご飯を広げる。','Roll it up.','くるくる巻く。'],
-  ['Ramen','ramen','ラーメン','Boil the noodles.','めんをゆでる。','Pour in the broth.','スープを注ぐ。']
-];
-const customers = ['Kimono_Female','Casual_Male','Casual2_Female','Suit_Male'];
-const $ = id => document.getElementById(id);
-const modal = document.querySelector('dialog');
-let orders, lines, position, step, count, hits, misses, points, started, elapsed, last;
-let rush = false, sound = true, audio;
-function tone(freq) {
-  if (!sound || !window.AudioContext) return;
-  audio ??= new AudioContext();
-  if (audio.state === 'suspended') audio.resume();
-  const osc = audio.createOscillator(), gain = audio.createGain();
-  osc.frequency.value = freq;
-  gain.gain.value = .065;
-  gain.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.14);
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(audio.currentTime+.15);
-}
-function shuffle(items) {
-  const copy = [...items];
-  for(let i=copy.length-1;i>0;i--){
-    const j = Math.floor(Math.random()*(i+1));
-    [copy[i],copy[j]] = [copy[j],copy[i]];
-  }
-  return copy;
-}
-function shift() {
-  orders = shuffle(menu);
-  count = hits = misses = points = elapsed = 0;
-  started = false;
-  $('mode').disabled = false;
-  $('mode').textContent = rush ? 'Rush · 3 min ⇄' : 'Practice · No timer ⇄';
-  $('help').textContent = 'Type to start · 大文字・小文字どちらでもOK';
-  arrive();
-}
-function arrive() {
-  step = 0;
-  const [,name,jp,a,b,c,d] = orders[count];
-  const requests = [
-    [name[0].toUpperCase()+name.slice(1)+', please.',jp+'をください。'],
-    ['Can I have '+name+'?',jp+'をもらえますか？'],
-    ["I'd like "+name+', please.',jp+'をお願いします。'],
-    ['May I have '+name+'?',jp+'をいただけますか？']
+(() => {
+  'use strict';
+  const unit='nh5-u6', lesson=TM.data.decks[unit], D=TM.draw;
+  // Keep this lesson local to the page. Never overwrite the Arcade's saved selection.
+  TM.deck.ids=()=>[unit];
+  const menu=[
+    ['rice ball','a rice ball','おにぎり',500],
+    ['ramen','ramen','ラーメン',800],
+    ['sushi','sushi','おすし',800]
   ];
-  lines = [
-    ['Staff',...[
-      ['Welcome!','いらっしゃいませ！'],
-      ['Are you ready to order?','ご注文はお決まりですか？'],
-      ['What would you like?','何になさいますか？'],
-      ['What can I get you?','何をお持ちしましょうか？']
-    ][count]],
-    ['Customer',...requests[count]],
-    ['Staff','Coming right up!','すぐにお持ちします！'],
-    ['Chef',a,b],['Chef',c,d],
-    ['Staff','Here you are.','どうぞ。'],
-    ['Customer',...(count%2 ? ['It looks delicious!','おいしそう！'] : ['Thank you!','ありがとう！'])],
-    ['Staff','Enjoy your meal!','ごゆっくりどうぞ！']
-  ];
-  $('guest').src = 'art/'+customers[count]+'.webp';
-  animate('guest','enter');
-  $('number').textContent = 'ORDER 0'+(count+1);
-  $('dish').textContent = name.replace(/^a /,'').replace(/^./,x=>x.toUpperCase());
-  show();
-}
-function animate(id,cls){
-  const el = $(id);
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-}
-function show(){
-  position = 0;
-  const [role,,jp] = lines[step];
-  $('served').textContent = count+'/4';
-  $('score').textContent = points;
-  $('steps').innerHTML = '<i class="done"></i>'.repeat(step)+'<i></i>'.repeat(lines.length-step);
-  $('role').textContent = role+' · '+({Staff:'店員',Customer:'お客さん',Chef:'料理人'})[role];
-  $('role').classList.toggle('customer',role==='Customer');
-  $('action').textContent = ['Greet','Order','Confirm','Prepare','Finish','Serve','Respond','Farewell'][step];
-  $('hint').textContent = jp;
-  const food = $('food');
-  document.querySelector('.bar').classList.toggle('served',step>=6); food.hidden = step<4 || (step===4 && orders[count][0]==='Ramen');
-  if(step>=4){
-    food.src = 'art/'+(step===4 && orders[count][0]!=='Ramen' ? 'FoodIngredient_Rice':'Food_'+orders[count][0])+'.webp';
-    animate('food','pop');
+  const colors=['#26cfad','#ff7795'];
+  const staff='店員', guest='お客さん', cook='料理';
+  function ticket(dish,diff,polite){
+    const [word,order,ja,price]=menu[dish];
+    const sentence=t=>lesson.sentences.find(s=>s.t===t);
+    const request=sentence(polite?"I'd like spaghetti, please.":"I'd like pizza.");
+    const sample=polite?'spaghetti':'pizza';
+    const rows=[
+      [staff,sentence('What would you like?')],
+      [guest,{t:request.t.replace(sample,order),ja:request.ja.replace(polite?'スパゲッティ':'ピザ',ja)}],
+      [cook,TM.data.words[word]],
+      [staff,sentence('Here you are.')],
+      [guest,sentence('How much is it?')],
+      [staff,sentence(price===500?"It's five hundred yen.":"It's eight hundred yen.")],
+      [guest,sentence('Thank you.')]
+    ];
+    // Rice is a separate prep action before shaping sushi or a rice ball.
+    rows.forEach((row,phase)=>row.push(phase));
+    if(dish!==1)rows.splice(2,0,[cook,TM.data.words.rice,2]);
+    const steps=rows.map(([role,r,phase])=>{
+      const t=r.t,first=t[0].toLowerCase();
+      const item={...r,first,hint:r.ja,q:r.ja,kind:role===cook?'word':'sentence',words:t.split(' ').length,len:TM.typedLen(t)};
+      return {role,phase,typer:new TM.Typer(item)};
+    });
+    const limit=steps.reduce((n,s)=>n+s.typer.item.len,0)*(diff==='turbo'?.72:1.55)*(TM.mode()==='ja2en'?1.65:1);
+    return {steps,index:0,dish,price,age:0,since:0,limit,time:limit,...steps[0]};
   }
-  paint();
-  clock();
-}
-function paint(){
-  const phrase = lines[step][1];
-  const done=document.createElement('span'), current=document.createElement('mark');
-  done.textContent=phrase.slice(0,position);
-  current.textContent=phrase[position]===' ' ? '␣' : phrase[position];
-  $('line').replaceChildren(done,current,phrase.slice(position+1));
-  $('line').classList.remove('bad');
-}
-function type(key){
-  if(modal.open || key.length!==1)return;
-  const phrase=lines[step][1];
-  if(!started){
-    started=true;
-    last=performance.now();
-    $('mode').disabled=true;
-    $('mode').textContent=rush?'Rush · 3 min':'Practice';
-    $('help').textContent='␣ Space · Esc Pause · 間違えたらもう一度';
+  function arrive(g,i){
+    if(!g.menu.length)g.menu=TM.U.shuffle([0,1,2]);
+    const order=ticket(g.menu.pop(),g.diff,g.serial++%2===1);
+    g.jobs[i]=order;
+    if(!g.jobs[g.focus])g.focus=i;
   }
-  if(key.replace('’',"'").toLowerCase()!==phrase[position].toLowerCase()){
-    misses++;
-    $('line').classList.add('bad');
-    tone(145);
-    return;
-  }
-  hits++;
-  if(++position<phrase.length){tone(410+position*9);paint();return}
-  points+=10;
-  if(++step===lines.length){
-    points+=50;
-    count++;
-    tone(1040);
-    if(count===4){
-      $('served').textContent='4/4';
-      $('score').textContent=points;
-      return popup(true);
+  function depart(g,i,sold){
+    const order=g.jobs[i];
+    const x=i?1350:570;
+    if(sold){
+      g.sales++;
+      g.cash+=order.price;
+      g.fx.pop(x,510,'¥'+order.price,{size:80,color:TM.C.gold});
+      g.fx.stars(x,550,20);
+      TM.sfx.star(2);
+    }else{
+      g.lost++;
+      g.missWord(order.typer.item);
+      g.fx.pop(x,510,'またね…',{size:60,color:colors[1]});
     }
-    arrive();
-  }else{
-    tone(780);
-    show();
+    g.jobs[i]=null;
+    g.wait[i]={delay:3.8,away:0};
+    if(g.sales>=g.goal || g.lost>=3){
+      const win=g.sales>=g.goal;
+      if(win)g.fx.confetti(960,380,100);
+      g.end({win,targetMet:win&&!g.lost,title:win?'ごちそうさま！':'閉店です',
+        sub:g.sales+' 人に 提供　 •　売上 ¥'+g.cash+'　 •　帰った人 '+g.lost});
+    }else{
+      if(!g.jobs[1-i])arrive(g,1-i);
+      g.focus=1-i;
+    }
   }
-}
-function clock(){
-  if(modal.open)return;
-  if(started){
-    const now=performance.now();
-    elapsed+=(now-last)/1000;
-    last=now;
+  function type(g,k){
+    if(k==='1'||k==='2'){
+      if(g.jobs[k-1]){g.focus=k-1;TM.hint.manual=0;TM.hint.focus=g.jobs[g.focus].typer;TM.sfx.click()}
+      return;
+    }
+    const a=g.jobs[g.focus];
+    if(!a)return;
+    if(/[.,?!]/.test(k))return;
+    const r=a.typer.feed(k);
+    g.keyResult(r);
+    if(r!=='done')return;
+    g.wordDone(a.typer,g.focus?1310:610,675);
+    if(!a.typer.errors){
+      const other=g.jobs[1-g.focus];
+      if(other)other.time=Math.min(other.limit,other.time+4);
+    }
+    if(a.index===a.steps.length-1){depart(g,g.focus,true);return}
+    Object.assign(a,a.steps[++a.index]);
+    a.since=0;
+    if(a.phase===3)g.fx.stars(g.focus?1120:800,490,12);
   }
-  $('time').textContent=rush ? Math.max(0,Math.ceil(180-elapsed))+' s' : 'Step '+(step+1)+' / '+lines.length;
-  if(rush && elapsed>=180)popup(true);
-}
-function popup(final){
-  if(modal.open)return;
-  modal.querySelector('h2').textContent=final?(count===4?'Shift complete!':"Time’s up!"):'Paused';
-  modal.querySelector('p').textContent=count+'/4 served · '+points+' points · '+(hits+misses?Math.floor(1000*hits/(hits+misses))/10+'% accuracy':'Ready');
-  $('resume').hidden=final;
-  modal.showModal();
-}
-function resume(){
-  last=performance.now();
-  modal.close();
-  $('keys').focus();
-}
-$('pause').onclick=()=>popup(false);
-$('resume').onclick=resume;
-$('restart').onclick=()=>{resume();shift()};
-modal.oncancel=e=>{e.preventDefault();if(!$('resume').hidden)resume()};
-$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'Sound on':'Sound off';tone(600);$('keys').focus()};
-$('mode').onclick=()=>{rush=!rush;shift();$('keys').focus()};
-document.addEventListener('keydown',e=>{
-  if(modal.open || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)return;
-  if(e.key==='Escape'){e.preventDefault();popup(false);return}
-  if(e.key.length===1){
-    if(e.target.tagName==='BUTTON' && e.key===' ')return;
-    e.preventDefault();
-    if(!e.repeat)type(e.key);
+  function update(g,dt){
+    if(!g.live)return;
+    for(let i=0;i<2;i++){
+      const a=g.jobs[i],w=g.wait[i];
+      if(!a){
+        w.away+=dt;
+        if(w.away>=w.delay && g.sales+g.jobs.filter(Boolean).length<g.goal)arrive(g,i);
+        continue;
+      }
+      a.age+=dt;a.since+=dt;
+      a.typer.shake=Math.max(0,a.typer.shake-dt*3);
+      if(g.diff!=='gentle' && a.age>1.6){
+        a.time-=dt*(i===g.focus?1:.53);
+        if(a.time<=0){depart(g,i,false);return}
+      }
+    }
   }
-});
-$('keys').oninput=e=>{
-  if(!e.isComposing && e.inputType==='insertText' && e.data)type(e.data);
-  e.target.value='';
-};
-document.addEventListener('visibilitychange',()=>{if(document.hidden && started)popup(false)});
-shift();
-setInterval(clock,100);
-
+  function drawOrder(g,c,a,i){
+    if(!a)return;
+    const x=i?1625:295, on=i===g.focus, color=colors[i];
+    c.save();
+    c.translate(x,828);
+    if(!on)c.scale(.88,.88);
+    const rect=D.P.rr(-225,-102,450,204,40);
+    c.fillStyle=on?color:'#fff7e5';c.fill(rect);
+    c.strokeStyle=TM.C.ink;c.lineWidth=8;c.stroke(rect);
+    D.pill(c,-205,-79,75,75,TM.C.ink);
+    D.text(c,String(i+1),-168,-39,{size:53,color:'#fff'});
+    D.text(c,menu[a.dish][2]+'  ¥'+a.price,38,-37,{size:43});
+    for(let j=0;j<a.steps.length;j++)D.pill(c,-188+j*385/a.steps.length,13,335/a.steps.length,16,j<a.index?TM.C.ink:j===a.index?'#ffc43c':'#ffffff99');
+    D.pill(c,-190,48,380,24,TM.C.ink);
+    const pct=a.time/a.limit;
+    D.pill(c,-185,53,Math.max(14,370*pct),14,pct<.23?'#ff5050':'#a8ff71');
+    c.restore();
+  }
+  function draw(g,c){
+    shop(g,c);
+    if(g.demo)return;
+    g.jobs.forEach((a,i)=>drawOrder(g,c,a,i));
+    const a=g.jobs[g.focus];
+    if(!a)return;
+    const color=colors[g.focus],x=960;
+    const actor=a.role===guest?(g.focus?1315:605):960;
+    D.pill(c,actor-127,146,254,65,color,{stroke:TM.C.ink,lw:6});
+    D.text(c,(g.focus+1)+'  '+a.role,actor,183,{size:38});
+    const width=D.chipSize(c,a.typer,65).w;
+    D.chip(c,x,TM.settings.keyboard?716:818,a.typer,{size:65,scale:Math.min(1,792/width),accent:'#087b6d',locked:true,hint:false});
+    if(!TM.settings.keyboard && TM.mode()!=='ja2en')D.text(c,a.typer.item.ja,x,933,{size:37,color:'#fff',outline:11});
+    if(!TM.settings.keyboard)D.text(c,'1 ・ 2　注文を きりかえ',x,1020,{size:32,color:'#fff',outline:10});
+  }
+  let shop;
+  buildShop().then(render=>{
+    shop=render;
+    TM.game({
+      id:'sushi-shift',name:'Sushi Shift',accent:'#ff705e',bg:'#edb87c',
+      tagline:'おすし屋さんで 英語に チャレンジ！',
+      howto:['店員と お客さん、両方の セリフを タイプ！','料理の 名前を 打つと パンダが 作るよ。','1・2 キーで 注文を 切りかえよう。ミスなしで もう一人の 待ち時間が のびるよ。','３人 帰ると 閉店。ゆっくり モードは 時間制限なし！'],
+      music:TM.audio.song({bpm:112,roots:[43,38,40,36],chords:[[55,59,62],[54,57,62],[55,59,64],[55,60,64]],
+        lead:[74,null,76,79,81,null,79,null,76,74,null,71,74,null,null,null,79,null,76,74,71,null,69,null,67,69,71,null,74,null,null,null],wave:'sine',drums:false}),
+      reset(g){
+        g.serial=g.sales=g.cash=g.lost=g.focus=0;
+        g.goal=g.diff==='gentle'?3:g.diff==='turbo'?6:4;
+        g.jobs=[null,null];g.menu=[1,0,2];
+        g.wait=[{away:2,delay:0},{away:2,delay:12}];
+        arrive(g,0);
+        if(g.demo){arrive(g,1);g.jobs.forEach(a=>a.age=2)}
+      },
+      hud:g=>({progress:g.sales/g.goal,lives:g.diff==='gentle'?null:3-g.lost,maxLives:g.diff==='gentle'?0:3,
+        right:g.sales+' / '+g.goal+' 人　¥'+g.cash}),
+      nextKey:g=>g.jobs?.[g.focus]?.typer.nextReq(),
+      onKey:type,update,draw
+    });
+    document.querySelector('.tm-deckbtn').disabled=true;
+  }).catch(err=>{
+    console.error(err);
+    document.body.textContent='3D の読み込みに失敗しました。WebGL 2 を有効にして再読み込みしてください。';
+  });
+})();

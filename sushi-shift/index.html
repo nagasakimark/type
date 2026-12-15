@@ -1,38 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>Sushi Shift · Typing Master</title>
-<link rel="stylesheet" href="style.css">
-<main>
-<header>
-<h1><img src="art/Food_SalmonRoll.webp" alt="">Sushi Shift</h1>
-<div class="stats"><span>Served <b id="served"></b></span><span>Score <b id="score"></b></span></div>
-<button id="sound">Sound on</button><button id="pause">Pause</button>
-</header>
-<section class="shop" aria-label="Sushi counter">
-<div class="curtain"><i></i><i>す</i><i>し</i><i>屋</i><i></i></div>
-<div class="lamp">寿<br>司</div><div class="lamp right">寿<br>司</div>
-<img class="person" id="chef" src="art/Chef_Male.webp" alt="Chef">
-<img class="person" id="guest" alt="Customer">
-<div class="ticket"><small id="number"></small><strong id="dish"></strong><div id="steps"></div></div>
-<div class="bar">
-<img class="plant" src="art/Decoration_Plant1.webp" alt="">
-<img class="bottles" src="art/Environment_Bottles.webp" alt="">
-<img class="plate" src="art/Environment_Plate.webp" alt="">
-<img id="food" alt="">
-</div>
-</section>
-<section class="panel">
-<div class="row"><b id="role"></b><span id="action"></span><span id="time"></span></div>
-<div id="line" aria-live="polite"></div>
-<div id="hint" lang="ja"></div>
-<input id="keys" aria-label="Type the English phrase" autocomplete="off" autocapitalize="none" spellcheck="false">
-</section>
-<footer><span id="help">Type to start · 大文字・小文字どちらでもOK</span>
-<button id="mode"></button></footer>
-</main>
-<dialog><h2></h2><p></p><button id="resume">Resume</button> <button id="restart">New shift</button></dialog>
-<script src="game.js"></script>
-</html>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex,nofollow"><title>Typing Master</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='22' fill='%236CCB3C' stroke='%231F1A3D' stroke-width='8'/%3E%3Ccircle cx='38' cy='48' r='7' fill='%231F1A3D'/%3E%3Ccircle cx='62' cy='48' r='7' fill='%231F1A3D'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/tm.css">
+<link rel="stylesheet" href="../assets/fonts/ja-font.css">
+<style>.tm-deckbtn{pointer-events:none}.tm-deckbtn span:last-child,.tm-results .rfoot button:nth-child(2){display:none}
+.tm-hintbtn {left: auto; right: 1vw; top: auto; bottom: 2vh; transform: none}
+.tm-kbd {transform: translateX(-50%) scale(.78); transform-origin: bottom center}
+@media(max-height: 850px){.tm-kbd {transform: translateX(-50%) scale(.56)}}
+@media(max-height: 600px){.tm-kbd {transform: translateX(-50%) scale(.41)}}
+</style>
+</head>
+<body>
+<noscript>This game needs JavaScript.</noscript>
+<script>try{['700','800'].forEach(function(w){document.fonts.load(w+' 40px "Baloo 2"','あア日');document.fonts.load(w+' 20px Lexend','あア日')})}catch(e){}</script>
+<script src="../data/words.js"></script>
+<script src="../shared/core.js"></script>
+<script src="../shared/coach.js"></script>
+<script src="../shared/adapt.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="../shared/draw.js"></script>
+<script src="../shared/fx.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="../shared/art.js"></script>
+<script src="../shared/game.js"></script>
+<script src="../shared/vendor/three.bundle.js"></script>
+<script src="models.js"></script><script src="scene.js"></script><script src="game.js?v=3"></script>
+</body></html>

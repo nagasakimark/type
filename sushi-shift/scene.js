@@ -83,8 +83,9 @@ async function buildShop(){
   food('Dango',-4,top,1.35,1.25);
   env('Bowl',-3.15,top,1.2,1.4);
   for(let j=-1;j<=1;j++)place('FoodIngredient_Rice',-3.15+j*.22,top+.47,1.2,.76);
-  env('CuttingTable',0,top,1.2);
-  ['Roll','SalmonRoll','TamagoNigiri'].forEach((n,i)=>food(n,(i-1)*.61,top+.15,1.25,1.14));
+  const display=[env('CuttingTable',0,top,1.2)];
+  const board=makeBoard(T,scene);
+  ['Roll','SalmonRoll','TamagoNigiri'].forEach((n,i)=>display.push(food(n,(i-1)*.61,top+.15,1.25,1.14)));
   env('CuttingTable',3.95,top,1.2,.85);
   ['MaguroNigiri','SalmonNigiri'].forEach((n,i)=>food(n,3.62+i*.64,top+.13,1.2,1.38));
   function actor(n,x,y,z,height,angle){
@@ -108,7 +109,10 @@ async function buildShop(){
     obj.position.y+=y-box(obj).min.y;
     obj.position.x=x;obj.position.z=z;obj.rotation.y=angle;
     scene.add(obj);
-    return {obj,play,mix};
+    function pose(fraction){
+      action.time=fraction*action.getClip().duration;
+    }
+    return {obj,play,mix,pose};
   }
   const panda=actor('Panda',0,0,-.46,3.98,0);
   const helper=actor('Chef_Female',-4.25,0,-2.46,3.72,-.35);
@@ -116,9 +120,7 @@ async function buildShop(){
   const seats=['Cyan','Pink'].map((color,i)=>{
     const side=i?1:-1;
     const guest=actor('Rabbit_'+color,side*3.7,.36,3.38,3.48,-side*2.3);
-    const dishes=['Onigiri','Ramen','SalmonNigiri'].map(n=>food(n,side*1.6,top,1.72,1.54));
-    const rice=place('FoodIngredient_Rice',side*1.6,top,1.72,1.7);
-    return {guest,dishes,rice,side};
+    return {guest,side};
   });
   scene.traverse(m=>{
     if(m.isMesh && m.material!==shade){m.castShadow=true;m.receiveShadow=true}
@@ -140,24 +142,28 @@ async function buildShop(){
   return (g,ctx)=>{
     const dt=Math.min(.1,g.t-last);last=g.t;
     const job=g.jobs[g.focus];
-    panda.play(g.demo?'Wave':job?.phase===2?'Assembly_Loop':job?.phase===3?'Yes':'Idle');
-    panda.obj.position.x+=((g.demo?0:(g.focus?1:-1)*1.45)-panda.obj.position.x)*dt*6;
-    panda.obj.rotation.y=g.demo?0:(g.focus?1:-1)*.38;
+    const view=resize(g), zoom=board(g,camera,dt);
+    display.forEach(m=>m.visible=zoom<=.012 && !g.jobs.some(a=>a?.phase>=3));
+    panda.play(g.demo?'Wave':job?.phase===2?(job.index===5?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
+    panda.obj.position.x+=((g.demo||zoom>.01?0:(g.focus?1:-1)*1.45)-panda.obj.position.x)*dt*6;
+    panda.obj.rotation.y=g.demo||zoom>.01?0:(g.focus?1:-1)*.38;
     helper.obj.rotation.y=.38+Math.sin(g.t*.85)*.48;
     for(const a of diners)a.play('Sitting_Eating');
-    seats.forEach(({guest,dishes,rice,side},i)=>{
+    seats.forEach(({guest,side},i)=>{
       const order=g.jobs[i],travel=order?Math.max(0,1-order.age/1.6):Math.min(1,g.wait[i].away/1.6);
       guest.obj.position.x=side*(3.7+travel*8);
       guest.obj.rotation.y=side*(travel?(order?-1.57:1.57):-2.25);
       guest.play(travel?'Walk':order?.phase>=4?'Sitting_Eating':'Sitting_Idle');
-      rice.visible=order?.phase===2 && order.index===3;
-      dishes.forEach((o,j)=>{
-        o.visible=order?.dish===j && order.phase>=3;
-        o.position.x=side*(1.6+(order?.phase>=4?Math.min(1,order.since*2.5)*.69:0));
-      });
     });
-    for(const a of [panda,helper,...diners,...seats.map(s=>s.guest)])a.mix.update(dt);
-    const view=resize(g);
+    const working=job?.phase===2;
+    // Play one stroke per key, holding the pose between beats.
+    if(working){
+      const p=job.prep;
+      const stroke=Math.min(1,(g.playT-p.stroke)/.34);
+      panda.pose(.08+.78*stroke);
+      panda.mix.update(dt);
+    }else panda.mix.update(dt);
+    for(const a of [helper,...diners,...seats.map(s=>s.guest)])a.mix.update(dt);
     renderer.render(scene,camera);
     ctx.drawImage(renderer.domElement,view.x,view.y,view.w,view.h);
   };

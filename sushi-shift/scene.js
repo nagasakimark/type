@@ -59,7 +59,7 @@ async function buildShop(){
   sun.shadow.bias=-.00025;
   const ambient=new T.HemisphereLight(0xfffaff,0xffcca3,1.55);
   scene.add(sun,ambient);
-  const lights=[],still=new Set();
+  const lights=[],still=new Set(),meals=[];
   const halo=document.createElement('canvas');halo.width=halo.height=128;
   const h=halo.getContext('2d'),fade=h.createRadialGradient(64,64,0,64,64,64);
   fade.addColorStop(0,'#ffed9dbb');fade.addColorStop(.4,'#ff893c4d');fade.addColorStop(1,'#ff650000');
@@ -109,7 +109,7 @@ async function buildShop(){
     const table=env('Table',side*8,0,-1);
     env('Chair1',side*8,0,-2.5);
     shadow(side*8,0,-1,1.45,1);
-    food(side<0?'Ramen':'Dango',side*8,size(table).y,-1,1.25);
+    meals.push(food(side<0?'Ramen':'Dango',side*8,size(table).y,-1,1.25));
     env('Bottles',side*6.6,0,-3.6,1.15);
     env('Stool',side*1.15,0,3.2);
     env('Stool',side*3.7,0,3.2);
@@ -214,7 +214,7 @@ async function buildShop(){
       for(const {m} of parts)m.removeFromParent();
     }
   }
-  for(const o of [...display,...garden])still.delete(o);
+  for(const o of [...display,...garden,...meals])still.delete(o);
   bake();
   scene.traverse(m=>{
     if(m.isMesh && m.material!==shade){m.castShadow=true;m.receiveShadow=true}
@@ -270,6 +270,8 @@ async function buildShop(){
   }
   const plates=plateArt();
   // Expand the kitchen into the margins on classroom displays.
+  let service=0;
+  const ground=[...diners,...seats.map(s=>s.guest)].map(a=>a.obj.position.y);
   let last=0,aspect=0,frames=0,shaken=false;
   // The browser layers this canvas under the text, so no frame is copied.
   const shop3d=renderer.domElement;
@@ -330,10 +332,24 @@ async function buildShop(){
     server.obj.rotation.y=-.55+.22*Math.sin(g.t);
     garden.forEach(tree=>tree.visible=g.owned[2]);
     helper.obj.rotation.y=.38+Math.sin(g.t*.85)*.48;
-    for(const a of diners)a.play('Sitting_Eating');
+    // People start beyond the edge of the picture, however wide it is.
+    const edge=camera.right+2;
+    // Tables start each service empty. One fills at lunch and both at dinner.
+    service=g.opening>0||g.state==='countdown'?0:service+dt*g.speed;
+    diners.forEach((a,i)=>{
+      const side=i?1:-1,travel=g.demo?0:i<g.level?Math.min(1,Math.max(0,1-(service-2-i*7)/2.4)):1;
+      a.obj.visible=travel<1;
+      meals[i].visible=travel===0;
+      a.obj.position.x=side*(8+travel*Math.max(3,edge-8));
+      a.obj.position.y=ground[i]-.25*Math.min(1,travel*6);
+      a.obj.rotation.y=travel?-side*1.57:-side*.45;
+      a.play(travel?'Walk':'Sitting_Eating');
+    });
     seats.forEach(({guest,side},i)=>{
       const order=g.jobs[i],travel=order?Math.max(0,1-order.age/1.6):Math.min(1,g.wait[i].away/1.6);
-      guest.obj.position.x=side*(3.55+travel*8);
+      guest.obj.visible=travel<1;
+      guest.obj.position.x=side*(3.55+travel*Math.max(8,edge-3.55));
+      guest.obj.position.y=ground[2+i]-.36*Math.min(1,travel*6);
       guest.obj.position.z=3.15+travel*.38;
       guest.obj.rotation.y=side*(travel?(order?-1.57:1.57):-2.25);
       guest.play(travel?'Walk':order?.phase>=4&&order.role!=='お客さん'?'Sitting_Eating':'Sitting_Idle');

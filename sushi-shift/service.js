@@ -62,7 +62,8 @@ const Service=(()=>{
     if(pick===0)cue(guest,4,unit('How much is it?'),'いくらですか？');
     if(pick===4)cue(guest,4,'How much is that?','それはいくらですか？');
     const total=price===1000?'one thousand':numbers[price/100]+' hundred';
-    if(!change||pick===3)cue(staff,4,(pick===3?'That comes to ':"It's ")+total+' yen.',price+'円です。','total');
+    // Always say the price before any change is counted.
+    cue(staff,4,(pick===3?'That comes to ':"It's ")+total+' yen.',price+'円です。','total');
     if(change){
       const answer=numbers[change/100];
       cue(staff,5,answer[0].toUpperCase()+answer.slice(1)+' hundred yen.',change+'円です。','count');

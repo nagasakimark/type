@@ -16,6 +16,7 @@ Open `index.html` (the Arcade) and pick a game. Every page also works when opene
 
 | Game | Folder | Based on |
 | --- | --- | --- |
+| Sushi Boss | `sushi-shift/` | Sushi restaurant in English with its own sentences: five days, then a food critic |
 | Word Jumper | `word-jumper/` | Word Jumper |
 | Word Ninja | `word-ninja/` | Fruit Ninja, typing style |
 | Star Sweep | `star-sweep/` | ZType |

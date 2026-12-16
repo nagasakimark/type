@@ -313,14 +313,14 @@
           const acc = s.accuracy, wpm = s.wpm(secs);
           let stars = 1; if (acc >= 0.9) stars = 2; if (acc >= 0.9 && r.targetMet) stars = 3;
           if (r.stars) stars = r.stars;   // a game may judge its own finale
-          const deckKey = TM.deck.key();
+          const deckKey = (def.ownWords ? 'own' : TM.deck.key());
           const rec = TM.records.submit(def.id, deckKey, g.diff, { score: s.score, stars, wpm });
           const starBox = el('div', { class: 'tm-stars' });
           for (let i = 0; i < 3; i++) starBox.append(el('span', { html: TM.ui.starSVG(i < stars ? C.gold : '#D8D3E6') }).firstChild);
           const stats = [['はやさ (WPM)', wpm], ['せいかく', Math.round(acc * 100) + '%'], ['ことば', s.wordsDone], ['さいこうコンボ', s.bestCombo]].concat(r.stats || []);
           const tricky = s.trickyList();
           /* progress: a finished run (not a game-over) marks every chosen word list as cleared in this game */
-          const ids = TM.deck.ids(), cleared = r.win !== false, fresh = cleared ? TM.progress.record(def.id, ids, stars) : [];
+          const ids = def.ownWords ? [] : TM.deck.ids(), cleared = r.win !== false && !def.ownWords, fresh = cleared ? TM.progress.record(def.id, ids, stars) : [];
           const d0 = TM.data.decks[ids[0]], bk = d0 && TM.data.books.find((x) => x.id === d0.book), pr = bk ? TM.progress.book(bk) : null;
           const progBox = (cleared || pr) ? el('div', { class: 'tm-prog' + (fresh.length ? ' new' : '') },
             cleared ? el('div', {}, fresh.length ? '🎉 ' : '✓ ', fresh.length ? 'はじめての クリア！ ' : 'クリア ずみ ', ids.length === 1 && d0 ? (d0.unit ? `ユニット ${d0.unit}` : d0.label) : `${ids.length}リスト`) : null,

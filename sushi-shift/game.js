@@ -218,7 +218,7 @@
     TM.game({
       // The framework returns to the title after font loading. Keep an early Start press.
       init(g){if(g.state==='countdown')queueMicrotask(g.restart)},
-      id:'sushi-shift',name:'Sushi Boss',accent:'#ff705e',bg:'#edb87c',
+      id:'sushi-shift',ownWords:true,name:'Sushi Boss',accent:'#ff705e',bg:'#edb87c',
       tagline:'おすし屋さんで 英語に チャレンジ！',
       howto:['店員と お客さんの セリフを 全部 タイプ！ おつりは 金額を 英語で 打とう。','朝・昼・夜の３ラウンド。1 と 2 で 注文を 切りかえ。ドリンクは 緑の わくで Enter！','↑ ↓ で スピード調整。ミスなし３回で ６秒間 待ち時間が 止まるよ。','回転ずしは 英語で！ 1 ～ 7 で 買い物。夜のあと Enter で 翌日、0 で セーブして 終了。','Day 5 の 夜に 来る フード評論家に ３品 出せたら すしボス！','顔と バーは お客さんの きげん。ミスや ドリンクの 失敗で 下がるよ。１日に３人 帰ると その日を やりなおし。ゆっくり モードは お客さんが 帰らないよ。'],
       music:TM.audio.song({bpm:112,roots:[43,38,40,36],chords:[[55,59,62],[54,57,62],[55,59,64],[55,60,64]],

@@ -1,9 +1,12 @@
-/* Typing Master - the Arcade hub: six cabinets, the word-list picker, settings, teacher links. */
+/* Typing Master - the Arcade hub: seven cabinets, the word-list picker, settings, teacher links. */
 (function () {
   'use strict';
   const TM = window.TM, C = TM.C, D = TM.draw, A = TM.art, el = TM.ui.el;
 
   const GAMES = [
+    /* ownWords: plays its own sentences, so its stars do not depend on the chosen word list */
+    { id: 'sushi-shift', key: 'B', name: 'Sushi Boss', c: '#FF705E', isNew: true, ownWords: true,
+      desc: 'えいごで せっきゃくして おすしを つくろう！ 5日間 がんばって すしボスに なろう。' },
     { id: 'word-jumper', key: 'J', name: 'Word Jumper', c: C.jumper, first: true,
       desc: 'カエルの ピップが ジャンプ！ ことばを うって きや すなのおしろを とびこえよう。' },
     { id: 'word-ninja', key: 'N', name: 'Word Ninja', c: C.ninja,
@@ -63,7 +66,7 @@
     const stars = el('div', { class: 'stars' });
     const a = el('a', { class: 'game', href: gm.id + '/index.html' },
       el('span', { class: 'shot' }, el('img', { src: 'assets/hub/' + gm.id + '.webp', alt: '', loading: 'lazy', width: 960, height: 540 })),
-      el('span', { class: 'meta' }, el('h3', {}, gm.name), stars),
+      el('span', { class: 'meta' }, el('h3', {}, gm.name, gm.isNew ? el('span', { class: 'new' }, 'NEW') : null), stars),
       el('p', {}, gm.desc));
     grid.append(a);
     return { gm, a, stars };
@@ -85,7 +88,7 @@
     const key = TM.deck.key(ids);
     for (const c of cabs) {
       c.a.href = c.gm.id + '/index.html' + q;
-      const s = TM.records.starsFor(c.gm.id, key);
+      const s = TM.records.starsFor(c.gm.id, c.gm.ownWords ? 'own' : key);
       c.stars.innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.4l-5.8 3.2 1.3-6.5-4.8-4.5 6.5-.8z" fill="${i < s ? '#F2C14E' : 'none'}" stroke="${i < s ? '#F2C14E' : 'rgba(238,241,232,.4)'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`).join('');
     }
   }

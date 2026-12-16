@@ -76,12 +76,40 @@ function reset(g){
   Object.assign(g,expedition(g));
   Object.assign(g,{digs,stride,span,depth:span*g.route.length,stage:0,phase:'camp',step:0,
     x:mid,y:-1,cx:mid,cy:-1,face:1,travel:0,kick:0,rich:0,loot:[],bits:[],rings:[],
+    hp:3,damage:0,pace:new TM.Adapt(g.diff,{game:'type-down'}),remaining:0,limit:0,
     hintTime:0,ended:null,delay:0,deep:0,tiles:new Map(),hit:0,
     crowns:TM.store.get('down.crowns',0),perfect:0});
   build(g);deal(g)
 }
 function deal(g){
-  g.word=new TM.Typer(g.dealer.next());TM.hint.focus=g.word
+  g.word=new TM.Typer(g.dealer.next());TM.hint.focus=g.word;
+  g.elapsed=0;
+  g.required=g.word.chars.filter(ch=>!ch.opt).length;
+  if(g.phase!=='fight')return;
+  // Learn pace outside combat. Freeze the estimate for the entire fight so
+  // one slow answer or one very quick answer cannot move the goalposts.
+  const rate=clamp(g.pace.cps,.55,5)*{gentle:.61,normal:.82,turbo:1.04}[g.diff];
+  const reading=TM.mode()==='ja2en'?2.5:0;
+  const arrival=g.step===0?1.5:0;
+  g.limit=arrival+reading+Math.max(3,1.2+g.required/(rate*(1+.045*g.stage)));
+  g.remaining=g.limit
+}
+function bossAttack(g){
+  g.missWord(g.word.item);
+  g.hp--;g.damage=.48;
+  TM.sfx.hurt();
+  if(!TM.settings.reduceMotion){g.fx.shake(9,.2);g.fx.doFlash('#ff523c',.2)}
+  if(g.hp>0)news(g,'ボスの 攻撃！  −1 ♥','#ff907f');
+  else if(g.secondWind()){
+    g.hp=1;news(g,'ラストチャンス！',mint)
+  }else{
+    g.ended={win:false,stars:1,title:'ボスに 負けた！',
+      sub:places[g.route[g.stage]][1]+'  あと '+(taskWords(g)-g.step)+' 語で 勝利！',
+      stats:[['深さ',g.deep+' m'],['宝石',g.rich]]};
+    g.delay=1.55;return
+  }
+  // Keep the current answer and its hint state intact.
+  g.remaining=g.limit
 }
 function news(g,msg,color=gold){
   g.news=msg;g.newsColor=color;g.hintTime=1.65
@@ -159,6 +187,7 @@ function onKey(g,k){
   const done=r==='done',u=t.pos/t.chars.length,i=g.stage;
   g.kick=.17;
   if(done){
+    if(g.phase!=='fight')g.pace.word(g.required,g.elapsed,t.errors);
     if(!t.errors&&t.assist<2)g.perfect++;
     g.wordDone(t,null,null,{bonus:g.phase==='fight'?1.5:1})
   }
@@ -189,6 +218,10 @@ function onKey(g,k){
         if(g.phase==='power')g.charged=true;
         for(let j=0;j<20;j++)g.loot.push({x:shaft(i+1)+sin(j)*1.6,y:g.y-1+cos(j*3),life:0,color:gems[j%4]});
         if(i===4){finish(g);return}
+        if(g.phase==='fight'&&g.hp<3){
+          g.hp++;g.fx.pop(960,285,'+1 ♥',{color:mint,size:46,life:1.4})
+        }
+        g.damage=0;
         const reward={power:'ドリル強化',vault:'宝石３倍',rescue:'仲間＋１',fight:'勝利！'};
         news(g,reward[g.phase]+'  ＋  '+upgrades[i],mint);TM.sfx.big();
         g.stage++;g.step=0;g.phase='dig';g.x=shaft(g.stage)
@@ -199,11 +232,15 @@ function onKey(g,k){
 }
 function update(g,dt){
   if(!g.live)return;
+  if(!g.ended){
+    g.elapsed+=dt;
+    if(g.phase==='fight'&&(g.remaining-=dt)<=0)bossAttack(g)
+  }
   if(g.ended&&(g.delay-=dt)<=0){g.end(g.ended);return}
   g.travel+=abs(g.x-g.cx)*dt*20;
   g.cx+=(g.x-g.cx)*(1-Math.exp(-dt*11));
   g.cy+=(g.y-g.cy)*(1-Math.exp(-dt*15));
-  for(const k of ['hit','kick','hintTime'])g[k]=Math.max(0,g[k]-dt);
+  for(const k of ['damage','hit','kick','hintTime'])g[k]=Math.max(0,g[k]-dt);
   g.word.shake=Math.max(0,g.word.shake-dt*4);
   for(const p of g.bits){p.x+=p.dx*dt;p.dy+=18*dt;p.y+=p.dy*dt;p.life-=dt}
   g.bits=g.bits.filter(p=>p.life>0);
@@ -407,7 +444,7 @@ function draw(g,c){
     }
   }
   // Vehicles stay with the miner until the chamber is cleared.
-  const arena=aboard;
+  const arena=aboard||g.damage>0;
   const chamber=i;
   if(arena){
     const y=Y((chamber+1)*g.span)-36;
@@ -489,7 +526,7 @@ function draw(g,c){
         for(let j=0;j<4;j++)box(b-50+10*j,y-23*j-24,100-20*j,24,ink);
         gem(b,y-71+sin(t*3)*8,6,tint)
       }
-      if(g.phase==='fight'&&!g.ended){
+      if(g.phase==='fight'&&(!g.ended||g.damage>0)){
         const bx=b+dir*g.hit*100,by=y-91+sin(t*3)*(kind===1||kind===9?26:7);
         glow(bx,by,190,tint+'66');
         c.save();c.translate(bx,by);c.scale(dir,1);
@@ -538,7 +575,10 @@ function draw(g,c){
         }
         if(kind===7){box(-62,-19,124,39,ink);box(-48,-8,96,15,mint)}
         c.restore();
-        if(g.hit>0){
+        if(g.damage>0){
+          const x=TM.settings.reduceMotion?px:px+(bx-px)*(g.damage/.48)**3;
+          glow(x,py,89,'#ff4326aa');gem(x,py,6,'#ff6047');sunStar(x,py,18)
+        }else if(g.hit>0){
           for(const dy of i===4?[-17,17]:[0]){
             box(px+dir*30,py+dy-7,bx-px-dir*85,14,mint);box(px+dir*30,py+dy-3,bx-px-dir*85,6,white)
           }
@@ -605,6 +645,13 @@ function draw(g,c){
   print(g.hintTime?g.news:goal+'   '+g.step+' / '+total,960,182,35,g.hintTime?g.newsColor:white,660);
   panel(1510,137,350,103);
   g.route.forEach((id,j)=>gem(1557+j*64,186,j===i?6:4,j<=i?places[id][2]:'#505573'));
+  if(g.phase==='fight'&&!g.ended){
+    const ratio=g.remaining/g.limit,urgent=ratio<.3||g.remaining<1.5;
+    const color=urgent?'#ff8067':gold;
+    panel(625,222,670,63);
+    print('攻撃まで '+Math.ceil(g.remaining)+' 秒',770,256,30,color,255);
+    box(915,242,355,23,ink);box(915,242,355*ratio,23,color)
+  }
   if(g.phase==='camp'){
     panel(1510,255,350,110);print('発見した場所',1685,289,28);
     places.forEach((z,j)=>gem(1540+j*29,332,2.6,g.found&(1<<j)?z[2]:'#55587d'))
@@ -637,9 +684,9 @@ function draw(g,c){
 TM.game({
   id:'type-down',name:'Type Down',accent:gold,bg:ink,dark:true,
   tagline:'宝石を あつめて 地底の おたからを めざせ！',
-  howto:['ことばを 打つだけ！ ４語で 基地を つくって 地下へ！','３語ごとに メガドリルが 自動で 発動！','トロッコや 船で 進もう！ 仲間を 助けたり 金庫を 開けたり できるよ。','最後の ボスを たおそう！ 全１１か所を 発見できるかな？'],
+  howto:['ことばを 打つだけ！ ４語で 基地を つくって 地下へ！','３語ごとに メガドリルが 自動で 発動！','トロッコや 船で 進もう！ 仲間を 助けたり 金庫を 開けたり できるよ。','ボスの 攻撃までに １語 打とう！ 間に合わないと ♥ が １つ 減るよ。ボスに 勝つと ♥ が １つ 回復！'],
   reset,update,draw,onKey,
   nextKey:g=>g.ended?null:g.word.nextReq(),
-  hud:g=>({progress:g.score.wordsDone/(4+5*(g.digs+2)+25),right:g.deep+' / '+g.depth+' m'})
+  hud:g=>({lives:g.hp,maxLives:3,progress:g.score.wordsDone/(4+5*(g.digs+2)+25),right:g.deep+' / '+g.depth+' m'})
 })
 })()

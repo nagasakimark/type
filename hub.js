@@ -1,9 +1,11 @@
-/* Typing Master - the Arcade hub: seven cabinets, the word-list picker, settings, teacher links. */
+/* Typing Master - the Arcade hub: game cabinets, the word-list picker, settings, teacher links. */
 (function () {
   'use strict';
   const TM = window.TM, C = TM.C, D = TM.draw, A = TM.art, el = TM.ui.el;
 
   const GAMES = [
+    { id: 'type-down', key: 'D', name: 'Type Down', c: '#FFDA51', isNew: true,
+      desc: 'ことばを うって 地下を ほろう！ 宝石を あつめて 仲間と いっしょに ボスを たおそう。' },
     /* ownWords: plays its own sentences, so its stars do not depend on the chosen word list */
     { id: 'sushi-shift', key: 'B', name: 'Sushi Boss', c: '#FF705E', isNew: true, ownWords: true,
       desc: 'えいごで せっきゃくして おすしを つくろう！ 5日間 がんばって すしボスに なろう。' },
@@ -142,3 +144,4 @@
   caret.addEventListener('animationend', () => caret.remove());
   refresh();
 })();
+

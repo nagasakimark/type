@@ -72,12 +72,13 @@
      stored as { deckId: { gameId: { n: times cleared, stars: best stars, t: last time } } }. A deck counts as DONE once it is cleared in
      at least one game; the per-game ticks show where. */
   TM.GAMES = [
+    { id: 'type-down', name: 'Type Down', short: 'たんけん', c: '#FFDA51' },
     { id: 'word-jumper', name: 'Word Jumper', short: 'ジャンプ', c: '#6CCB3C' }, { id: 'word-ninja', name: 'Word Ninja', short: 'ニンジャ', c: '#2F9BFF' },
     { id: 'star-sweep', name: 'Star Sweep', short: 'うちゅう', c: '#7B5CFF' }, { id: 'turbo-type', name: 'Turbo Type', short: 'レース', c: '#FF7A1A' },
     { id: 'ink-rush', name: 'Ink Rush', short: 'インク', c: '#FF3EA5' }, { id: 'cat-defense', name: 'Cat Defenders', short: 'ネコ', c: '#FF9F1C' },
   ];
   TM.progress = {
-    GAMES: ['word-jumper', 'word-ninja', 'star-sweep', 'turbo-type', 'ink-rush', 'cat-defense'],
+    GAMES: ['type-down', 'word-jumper', 'word-ninja', 'star-sweep', 'turbo-type', 'ink-rush', 'cat-defense'],
     all() { return TM.store.get('progress', {}); },
     record(gameId, deckIds, stars) {
       const all = this.all(); let fresh = [];
@@ -426,3 +427,4 @@
   }
   TM.Score = Score;
 })();
+

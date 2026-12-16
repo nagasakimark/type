@@ -131,7 +131,7 @@
 
     const r=a.typer.feed(k);
     g.keyResult(r);g.adapt.key(r!=='miss');
-    if(r==='miss')g.chain=0;
+    if(r==='miss'){g.chain=0;Story.annoy(g,a,.05)}
     if(a.phase===2){
       Kitchen.input(a,r==='miss',g.playT,g.devBot?g.playT:performance.now()/1000);
       if(a.index===5&&r!=='miss')TM.sfx.pop();
@@ -179,7 +179,7 @@
         if(!g.critic&&Story.pair(g)&&w.away>=w.delay&&g.served+g.jobs.filter(Boolean).length<g.quota)arrive(g,i);
         continue;
       }
-      a.age+=dt*g.speed;a.since+=dt;
+      a.age+=dt*g.speed;a.since+=dt;a.hurt=Math.max(0,(a.hurt||0)-dt*1.6);
       if(g.focus===i&&a.age>=1.95)a.elapsed+=dt;
       a.typer.shake=Math.max(0,a.typer.shake-dt*3);
       const covered=(g.owned[0]&&g.jobs[g.focus]?.phase===2)||(g.owned[1]&&g.focus!==i);
@@ -220,7 +220,7 @@
       init(g){if(g.state==='countdown')queueMicrotask(g.restart)},
       id:'sushi-shift',name:'Sushi Boss',accent:'#ff705e',bg:'#edb87c',
       tagline:'おすし屋さんで 英語に チャレンジ！',
-      howto:['店員と お客さんの セリフを 全部 タイプ！ おつりは 金額を 英語で 打とう。','朝・昼・夜の３ラウンド。1 と 2 で 注文を 切りかえ。ドリンクは 緑の わくで Enter！','↑ ↓ で スピード調整。ミスなし３回で ６秒間 待ち時間が 止まるよ。','回転ずしは 英語で！ 1 ～ 7 で 買い物。夜のあと Enter で 翌日、0 で セーブして 終了。','Day 5 の 夜に 来る フード評論家に ３品 出せたら すしボス！','顔と バーは お客さんの きげん。１日に３人 帰ると その日を やりなおし。ゆっくり モードは お客さんが 帰らないよ。'],
+      howto:['店員と お客さんの セリフを 全部 タイプ！ おつりは 金額を 英語で 打とう。','朝・昼・夜の３ラウンド。1 と 2 で 注文を 切りかえ。ドリンクは 緑の わくで Enter！','↑ ↓ で スピード調整。ミスなし３回で ６秒間 待ち時間が 止まるよ。','回転ずしは 英語で！ 1 ～ 7 で 買い物。夜のあと Enter で 翌日、0 で セーブして 終了。','Day 5 の 夜に 来る フード評論家に ３品 出せたら すしボス！','顔と バーは お客さんの きげん。ミスや ドリンクの 失敗で 下がるよ。１日に３人 帰ると その日を やりなおし。ゆっくり モードは お客さんが 帰らないよ。'],
       music:TM.audio.song({bpm:112,roots:[43,38,40,36],chords:[[55,59,62],[54,57,62],[55,59,64],[55,60,64]],
         lead:[74,null,76,79,81,null,79,null,76,74,null,71,74,null,null,null,79,null,76,74,71,null,69,null,67,69,71,null,74,null,null,null],wave:'sine',drums:false}),
       reset(g){

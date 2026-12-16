@@ -120,13 +120,14 @@ const Day=(()=>{
       panel(c,x-261,108,522,88,on?'#201c38ee':'#211c39bb',30);
       const size=label.length>17?27:33;
       text(c,label,x+38,139,size,o.vip||o.featured||o.critic?gold:on?mint:'#dedbe7');
-      Story.face(g,c,x-212,152,33,o);
+      Story.face(g,c,x-218,154,46,o);
       panel(c,x-164,165,404,19,'#ffffff2b',9);
       const w=404*Story.left(o);
+      if(o.hurt>0){c.globalAlpha=Math.min(1,o.hurt*1.5);panel(c,x-164,165,Math.max(19,404*o.from),19,'#fff',9);c.globalAlpha=1}
       if(w>19)panel(c,x-164,165,w,19,Story.tone(o),9);
       // The same face floats over the customer, with the time left as a ring.
       const head=g.heads?.[i];
-      if(head)Story.face(g,c,head.x+(i?1:-1)*(g.critic?165:125),Math.max(268,head.y+70),34,o,true);
+      if(head)Story.face(g,c,head.x+(i?1:-1)*(g.critic?165:125),Math.max(285,head.y+70),48,o,true);
     });
   }
   function prompt(g,c,a){

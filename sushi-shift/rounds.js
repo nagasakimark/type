@@ -58,14 +58,18 @@ const Rounds=(()=>{
   function stopPour(g){
     const p=g.pour;
     if(!p||p.done)return;
-    p.done=true;p.hold=.85;
+    p.done=true;p.hold=1.1;
     p.hit=Math.abs(p.fill-p.target)<=.11;
     if(p.hit){
       g.score.add(250);TM.sfx.star(2);g.fx.stars(960,440,14);
-    }else TM.sfx.pop();
+    }else{
+      p.level=p.fill<p.target?'少なすぎ…':'多すぎ…';
+      Story.annoy(g,g.jobs[g.focus],.2,true);TM.sfx.miss();
+    }
   }
   function pourTick(g,dt){
-    const p=g.pour;
+    const p=g.pour,guest=g.jobs[g.focus];
+    if(guest&&!p.done)guest.hurt=0;
     if(p.done){
       p.hold-=dt;
       if(p.hold<=0)g.pour=null;

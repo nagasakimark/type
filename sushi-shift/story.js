@@ -152,26 +152,34 @@ const Story=(()=>{
   /* patience: a face that changes, inside a ring or beside a bar that runs down */
   const left=a=>Math.max(0,Math.min(1,a.time/a.limit));
   const tone=(a,u=left(a))=>a.held?'#7cc9ff':u>.6?'#5fdc8b':u>.3?'#ffcf4a':'#ff6a5c';
+  // Mistakes cost patience: a small slice per typo, a big one for a bad pour.
+  // A held-down key counts once, not dozens of times.
+  function annoy(g,a,share,always){
+    if(!a||g.demo||(!always&&g.t-(a.annoyed??-9)<.25))return;
+    a.annoyed=g.t;a.from=left(a);a.hurt=1;
+    a.time=Math.max(0,a.time-a.limit*share);
+  }
   function face(g,c,x,y,r,a,ring){
     const u=left(a),color=tone(a),upset=u<=.3&&!a.held;
-    const hop=upset&&!TM.settings.reduceMotion?Math.sin(g.t*13)*r*.09:0;
+    const hop=TM.settings.reduceMotion?0:a.hurt>0?Math.sin(g.t*45)*r*.22*a.hurt:upset?Math.sin(g.t*13)*r*.09:0;
     c.save();c.translate(x+hop,y);c.lineCap='round';
     if(ring){
       c.fillStyle='#1c1938e6';c.beginPath();c.arc(0,0,r*1.42,0,7);c.fill();
       c.lineWidth=r*.23;c.strokeStyle='#ffffff30';c.beginPath();c.arc(0,0,r*1.22,0,7);c.stroke();
       c.strokeStyle=color;c.beginPath();c.arc(0,0,r*1.22,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(.01,u));c.stroke();
     }
-    c.fillStyle=color;c.beginPath();c.arc(0,0,r,0,7);c.fill();
+    c.fillStyle=a.hurt>.35?'#ff6a5c':color;c.beginPath();c.arc(0,0,r,0,7);c.fill();
     c.fillStyle=c.strokeStyle=ink;c.lineWidth=r*.14;
     for(const s of [-1,1]){
       c.beginPath();c.ellipse(s*r*.36,-r*.12,r*.12,r*.17,0,0,7);c.fill();
-      if(u<=.3){c.beginPath();c.moveTo(s*r*.6,-r*.55);c.lineTo(s*r*.2,-r*.36);c.stroke()}
+      if(u<=.3||a.hurt>.35){c.beginPath();c.moveTo(s*r*.6,-r*.55);c.lineTo(s*r*.2,-r*.36);c.stroke()}
     }
     c.beginPath();
-    if(u>.6)c.arc(0,r*.12,r*.42,.15*Math.PI,.85*Math.PI);
+    if(a.hurt>.35)c.arc(0,r*.72,r*.36,1.18*Math.PI,1.82*Math.PI);
+    else if(u>.6)c.arc(0,r*.12,r*.42,.15*Math.PI,.85*Math.PI);
     else if(u>.3){c.moveTo(-r*.34,r*.42);c.lineTo(r*.34,r*.42)}
     else c.arc(0,r*.72,r*.36,1.18*Math.PI,1.82*Math.PI);
     c.stroke();c.restore();
   }
-  return {LAST,is,rank,quota,total,pair,headline,save,open,choose,callCritic,course,retry,enter,ending,tick,draw,face,tone,left};
+  return {LAST,is,rank,quota,total,pair,headline,save,open,choose,callCritic,course,retry,enter,ending,tick,draw,annoy,face,tone,left};
 })();

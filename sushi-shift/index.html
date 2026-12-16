@@ -17,6 +17,16 @@
 <body>
 <noscript>This game needs JavaScript.</noscript>
 <script>try{['700','800'].forEach(function(w){document.fonts.load(w+' 40px "Baloo 2"','あア日');document.fonts.load(w+' 20px Lexend','あア日')})}catch(e){}</script>
+<meta name="build" content="?v=17">
+<script>
+// GitHub Pages lets browsers keep this page for ten minutes. Ask for the current one and reload once if it is newer.
+fetch(location.pathname,{cache:'reload'}).then(r=>r.ok?r.text():'').then(t=>{
+  const now=t.match(/content="\?v=(\d+)"/)?.[1],mine=document.querySelector('meta[name=build]').content.slice(3);
+  if(now&&mine&&+now>+mine&&sessionStorage.getItem('sushi.reload')!==now&&window.TM?.current?.state!=='play'){
+    sessionStorage.setItem('sushi.reload',now);location.reload();
+  }
+}).catch(()=>{});
+</script>
 <script src="../data/words.js"></script>
 <script src="../shared/core.js"></script>
 <script src="../shared/coach.js"></script>
@@ -28,17 +38,17 @@
 <script src="../shared/art.js"></script>
 <script src="../shared/game.js"></script>
 <script src="../shared/vendor/three.bundle.js"></script>
-<script src="models.js?v=16"></script>
-<script src="kitchen.js?v=16"></script>
-<script src="specials.js?v=16"></script>
-<script src="board.js?v=16"></script>
-<script src="scene.js?v=16"></script>
-<script src="service.js?v=16"></script>
-<script src="market.js?v=16"></script>
-<script src="belt.js?v=16"></script>
-<script src="day.js?v=16"></script>
-<script src="pour.js?v=16"></script>
-<script src="story.js?v=16"></script>
-<script src="rounds.js?v=16"></script>
-<script src="game.js?v=16"></script>
+<script src="models.js?v=17"></script>
+<script src="kitchen.js?v=17"></script>
+<script src="specials.js?v=17"></script>
+<script src="board.js?v=17"></script>
+<script src="scene.js?v=17"></script>
+<script src="service.js?v=17"></script>
+<script src="market.js?v=17"></script>
+<script src="belt.js?v=17"></script>
+<script src="day.js?v=17"></script>
+<script src="pour.js?v=17"></script>
+<script src="story.js?v=17"></script>
+<script src="rounds.js?v=17"></script>
+<script src="game.js?v=17"></script>
 </body></html>

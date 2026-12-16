@@ -46,5 +46,7 @@ function drawPour(g,c){
   // A dark edge marks the surface even when the liquid is milk.
   rect(769,y-6,382,12,ink,6);rect(769,y-3,382,6,'#ffd13e',3);
   rect(558,918,804,96,ink,48);
-  text(p.done?(p.hit?'Perfect!   +250':'できあがり！'):'黄色の線が 緑の間にきたら  Enter',960,971,43,p.hit?'#ffda64':'#fff');
+  text(p.done?(p.hit?'Perfect!   +250':p.level+'   きげんが 下がった！'):'黄色の線が 緑の間にきたら  Enter',960,971,43,p.hit?'#ffda64':p.done?'#ff9d94':'#fff');
+  const guest=g.jobs[g.focus];
+  if(guest)Story.face(g,c,1390,500,82,guest,true);
 }

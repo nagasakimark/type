@@ -107,9 +107,9 @@ const Market=(()=>{
       panel(c,x+206,y+140,274,60,28,owned?'#176953':can?'#ffc851':'#726a81');
       text(c,owned?'MAX':(g.ranks[i]?'強化 ':'')+'¥'+cost.toLocaleString(),x+343,y+173,32,owned||!can?'#fff':ink);
     });
-    text(c,g.shopTime>0?g.shopNote:g.level===2?'1 ～ 7 で購入　 •　 0 で 終了して 成績を見る':'1 ～ 7 で購入　•　お金は 次の営業に 持ちこせるよ',960,886,39,'#fff');
+    text(c,g.shopTime>0?g.shopNote:g.level===2?'1 ～ 7 で購入　 •　 0 で セーブして 終了':'1 ～ 7 で購入　•　お金は 次の営業に 持ちこせるよ',960,886,39,'#fff');
     panel(c,588,936,744,86,43,'#54dfbc');
-    text(c,'Enter    '+(g.level===2?'Day '+(g.day+1)+'  /  '+(6+Math.min(9,g.day))+' 人':g.level===0?'ランチ':'夜の営業')+' へ  ▶',960,983,46);
+    text(c,'Enter    '+(g.level===2?'Day '+(g.day+1)+'  /  '+Story.total(g.day+1)+' 人':g.level===0?'ランチ':'夜の営業')+' へ  ▶',960,983,46);
   }
   return {reset,earn,buy,menu,feature,draw};
 })();

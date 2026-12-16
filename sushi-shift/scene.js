@@ -177,6 +177,19 @@ async function buildShop(){
     const guest=actor('Rabbit_'+color,side*3.7,.36,3.38,3.48,-side*2.3);
     return {guest,side};
   });
+  // The food critic takes the left seat in a top hat and bow tie.
+  const critic=actor('Rabbit_Grey',-3.7,.36,3.38,3.9,2.3);
+  seats.push({guest:critic,side:-1,critic:true});
+  {
+    const head=critic.obj.getObjectByName('Head'),at=new T.Vector3();
+    critic.obj.updateMatrixWorld(true);head.getWorldPosition(at);
+    const cloth=new T.MeshLambertMaterial({color:0x2a2140}),band=new T.MeshLambertMaterial({color:0xd8354a});
+    const hat=new T.Group();
+    const add=(geo,mat,y)=>{const m=new T.Mesh(geo,mat);m.position.y=y;hat.add(m)};
+    add(new T.CylinderGeometry(.62,.62,.07,24),cloth,0);add(new T.CylinderGeometry(.42,.38,.62,24),cloth,.33);add(new T.CylinderGeometry(.395,.395,.13,24),band,.11);
+    hat.position.copy(at).add(new T.Vector3(0,1.15,0));
+    scene.add(hat);hat.updateMatrixWorld(true);head.attach(hat);
+  }
   // Join the furniture that never moves into one mesh per material.
   function bake(){
     const sets=new Map();
@@ -306,7 +319,7 @@ async function buildShop(){
     }
     // Hold the last picture while paused, and slow it down behind full-screen panels.
     frames++;
-    if(before===aspect&&(g.t===last||frames%every||(g.breakMode&&g.breakMode!=='close'&&frames%3)))return;
+    if(before===aspect&&(g.t===last||frames%every||(g.breakMode&&!['close','critic','ending'].includes(g.breakMode)&&frames%3)))return;
     const dt=Math.min(.1,g.t-last);last=g.t;
     const job=g.jobs[g.focus];
     const night=g.level===2;
@@ -323,7 +336,7 @@ async function buildShop(){
     sun.position.x=[-5,0,5][g.level];
     const zoom=board(g,camera,dt);
     display.forEach(m=>m.visible=zoom<=.012 && !g.jobs.some(a=>a?.phase>=3));
-    panda.play(g.demo?'Wave':job?.phase===2?(job.index===5&&job.dish<12?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
+    panda.play(g.demo||g.breakMode==='ending'?'Wave':job?.phase===2?(job.index===5&&job.dish<12?'Chop_Loop':'Assembly_Loop'):job?.phase===3?'Yes':'Idle');
     panda.obj.position.x+=((g.demo||zoom>.01?0:(g.focus?1:-1)*1.45)-panda.obj.position.x)*dt*6;
     panda.obj.rotation.y=g.demo||zoom>.01?0:(g.focus?1:-1)*.38;
     helper.obj.visible=g.demo||g.owned[0];
@@ -345,14 +358,23 @@ async function buildShop(){
       a.obj.rotation.y=travel?-side*1.57:-side*.45;
       a.play(travel?'Walk':'Sitting_Eating');
     });
-    seats.forEach(({guest,side},i)=>{
+    seats.forEach(({guest,side,critic:boss},i)=>{
+      const floor=ground[2+i];
+      i%=2;
       const order=g.jobs[i],travel=order?Math.max(0,1-order.age/1.6):Math.min(1,g.wait[i].away/1.6);
-      guest.obj.visible=travel<1;
+      guest.obj.visible=travel<1&&(i===1||!!boss===!!g.critic);
       guest.obj.position.x=side*(3.55+travel*Math.max(8,edge-3.55));
-      guest.obj.position.y=ground[2+i]-.36*Math.min(1,travel*6);
+      guest.obj.position.y=floor-.36*Math.min(1,travel*6);
       guest.obj.position.z=3.15+travel*.38;
       guest.obj.rotation.y=side*(travel?(order?-1.57:1.57):-2.25);
-      guest.play(travel?'Walk':order?.phase>=4&&order.role!=='お客さん'?'Sitting_Eating':'Sitting_Idle');
+      guest.play(travel?'Walk':order?.phase>=4&&order.role!=='お客さん'&&order.role!=='評論家'?'Sitting_Eating':'Sitting_Idle');
+    });
+    // Tell the text layer where each customer's head is.
+    g.heads=seats.slice(0,2).map(({guest},i)=>{
+      if(zoom>.05||!g.jobs[i]||g.jobs[i].age<1.6)return null;
+      const who=(g.critic?seats[2].guest:guest).obj.position;
+      const p=new T.Vector3(who.x,g.critic?5.1:4.35,who.z).project(camera);
+      return {x:view.x+(p.x+1)/2*view.w,y:view.y+(1-p.y)/2*view.h};
     });
     const working=job?.phase===2;
     // Play one stroke per key, holding the pose between beats.

@@ -128,7 +128,7 @@ function makeBoard(T,scene,showSpecial){
     if(dialogue){
       if(a.phase>=5){
         aim.set(side*1.46,1.88,1.3);offset.set(-side*5,29,13);scale=3.25;
-      }else if(a.role==='お客さん'){
+      }else if((a.role==='お客さん'||a.role==='評論家')){
         aim.set(side*2.8,2.12,2.1);offset.set(-side*29,10,8);scale=1.90;
       }else{
         aim.set(side*2.23,2.18,1.13);offset.set(-side*13,8.2,28);scale=1.97;

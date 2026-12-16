@@ -81,6 +81,11 @@ const Day=(()=>{
     const level=g.level,u=Math.min(1,(g.opening||0)/2.5);
     c.save();c.globalAlpha=Math.min(1,u*6);
     const food=Kitchen.menu[g.feature];
+    if(level===0){
+      panel(c,330,322,1260,188,'#1c1938ed',46);
+      text(c,(g.day<Story.LAST?'ランク   '+Story.rank(g.day):g.day===Story.LAST?'すしボスに 挑戦！':'すしボス')+'     •     きょうは '+Story.total(g.day)+' 人',960,378,50,gold);
+      text(c,Story.headline(g.day),960,456,43,mint);
+    }
     panel(c,438,531,1044,136,'#1c1938ed',42);
     c.drawImage(g.plates[g.feature],468,531,136,136);
     text(c,'Day '+g.day+'   •   本日のおすすめ   '+food.ja+'   +¥100',1028,603,40,gold);
@@ -98,7 +103,7 @@ const Day=(()=>{
   function bar(g,c){
     const v=g.vw(),a=g.jobs[g.focus];
     panel(c,v.x,0,v.w,98,'#191631eb',0);
-    text(c,'D'+g.day+'  '+names[g.level]+'  '+g.served+'/'+g.quota,196,54,36,tones[g.level]);
+    text(c,g.critic?'評論家  '+(g.critic.course+1)+' / 3 品目':'Day '+g.day+(g.day<=Story.LAST?'/'+Story.LAST:'')+'  '+names[g.level]+'  '+g.served+'/'+g.quota,196,54,g.critic?38:33,tones[g.level]);
     if(g.diff!=='gentle')text(c,'♥'.repeat(Math.max(0,3-g.lost)),432,52,37,'#ff878e');
     const status=g.freeze>0?'FREEZE  '+Math.ceil(g.freeze)+'s':g.score.combo>=3?'×'+g.score.mult+'   '+g.score.combo+' combo':'';
     text(c,status,719,53,36,mint);
@@ -107,15 +112,21 @@ const Day=(()=>{
     text(c,'¥'+g.wallet.toLocaleString(),1730,54,44,gold);
     if(!a||a.age<1.95)return;
     const both=g.jobs.every(Boolean);
-    if(!both&&a.phase<2&&g.diff==='gentle')return;
     g.jobs.forEach((o,i)=>{
       if(!o)return;
       const x=both?(i?1245:675):960,on=g.focus===i;
-      const label=(both?'['+(i+1)+']  ':'')+(o.vip?'VIP ':'')+(o.featured?'★ ':'')+
+      const label=(both?'['+(i+1)+']  ':'')+(o.critic?'評論家  ':o.vip?'VIP ':'')+(o.featured?'★ ':'')+
         (o.age<1.95?'ご来店':o.phase<2?'注文':Kitchen.menu[o.dish].ja)+(o.phase>=2?'   ¥'+o.price:'');
-      panel(c,x-261,115,522,75,on?'#201c38ee':'#211c39aa',28);
-      text(c,label,x,149,label.length>17?29:35,o.vip||o.featured?gold:on?mint:'#dedbe7');
-      if(g.diff!=='gentle')panel(c,x-222,174,444*Math.max(.01,o.time/o.limit),7,o.time<o.limit*.25?'#ff7669':mint);
+      panel(c,x-261,108,522,88,on?'#201c38ee':'#211c39bb',30);
+      const size=label.length>17?27:33;
+      text(c,label,x+38,139,size,o.vip||o.featured||o.critic?gold:on?mint:'#dedbe7');
+      Story.face(g,c,x-212,152,33,o);
+      panel(c,x-164,165,404,19,'#ffffff2b',9);
+      const w=404*Story.left(o);
+      if(w>19)panel(c,x-164,165,w,19,Story.tone(o),9);
+      // The same face floats over the customer, with the time left as a ring.
+      const head=g.heads?.[i];
+      if(head)Story.face(g,c,head.x+(i?1:-1)*(g.critic?165:125),Math.max(268,head.y+70),34,o,true);
     });
   }
   function prompt(g,c,a){
@@ -128,7 +139,7 @@ const Day=(()=>{
     const size=Math.min(73,73*1510/D.chipSize(c,a.typer,73).w);
     const h=D.chipSize(c,a.typer,size).h;
     const top=y-h*.54-50,w=cooking?580:260;
-    const color=a.role==='お客さん'?'#992f57':'#086456';
+    const color=a.role==='お客さん'||a.role==='評論家'?'#992f57':'#086456';
     panel(c,960-w/2,top-35,w,70,color,35);
     text(c,role,960,top+3,39);
     D.chip(c,960,y,a.typer,{size,accent:color,locked:true});

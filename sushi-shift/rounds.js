@@ -1,6 +1,6 @@
 // Three services with a conveyor challenge and a restaurant shop between them.
 const Rounds=(()=>{
-  const stages=[[1,.78],[2,1],[3,1.18]];
+  const pace=[.78,1,1.18];
   const speeds=[.5,.75,1,1.25,1.5,2];
   function changeSpeed(g,n){
     g.gear=Math.max(0,Math.min(speeds.length-1,g.gear+n));
@@ -9,7 +9,7 @@ const Rounds=(()=>{
   }
   function newDay(g){
     g.day++;
-    g.daySales=g.sales;g.dayCash=g.cash;g.lost=0;
+    g.daySales=g.sales;g.dayCash=g.cash;g.dayQuality=g.quality;g.lost=0;g.critic=null;
     g.feature=Market.feature(g);
     g.menu=Market.menu(g).filter(id=>id!==g.feature);
     g.sides=[];g.dialogues=[];
@@ -21,10 +21,9 @@ const Rounds=(()=>{
   function begin(g,level){
     if(level===0)newDay(g);
     g.level=level;g.startCash=g.cash;
-    const stage=stages[level];
     const growth=Math.min(9,g.day-1);
-    g.rate=stage[1]*(1+.04*growth);
-    g.quota=stage[0]+Math.floor((growth+2-level)/3);
+    g.rate=pace[level]*(1+.04*growth);
+    g.quota=Story.quota(g.day,level);
     g.served=g.issued=0;
     g.jobs=[null,null];g.focus=0;
     g.wait=[{away:2,delay:0},{away:2,delay:level===2?4:7}];
@@ -33,7 +32,8 @@ const Rounds=(()=>{
     TM.hint.reset();
   }
   function bonus(g){
-    g.breakMode='close';g.intermission=1.85;TM.hint.reset();
+    g.breakMode='close';g.intermission=g.level===2?3.4:1.85;TM.hint.reset();
+    if(g.level===2)Story.save(g);
   }
   const feed=Belt.feed;
   function advance(g,dt){
@@ -48,6 +48,7 @@ const Rounds=(()=>{
     else g.shopTime=Math.max(0,g.shopTime-dt);
   }
   function next(g){
+    if(Story.is(g))return g.breakMode==='resume'&&g.devBot?'1':null;
     if(g.pour||g.opening>0||g.breakMode==='close')return null;
     if(g.breakMode==='wash')return g.platesToWash[g.cleaned]?.nextReq();
     if(g.breakMode==='shop')return g.devBot?(g.level===2?'0':'8'):null;
@@ -76,9 +77,10 @@ const Rounds=(()=>{
   function draw(g,c){
     const waiting=g.opening>0||g.pour||g.breakMode==='close'||(!g.breakMode&&g.jobs[g.focus]?.age<1.95);
     document.body.classList.toggle('waiting',!!waiting);
-    document.body.classList.toggle('shopping',g.breakMode==='shop');
+    document.body.classList.toggle('shopping',g.breakMode==='shop'||Story.is(g));
     document.body.classList.toggle('conveyor',g.breakMode==='belt');
     if(g.demo||g.state==='countdown')return;
+    if(Story.is(g)){Story.draw(g,c);return}
     if(g.pour){drawPour(g,c);return}
     if(g.opening>0){Day.opening(g,c);return}
     const v=g.vw();
@@ -91,6 +93,7 @@ const Rounds=(()=>{
       c.fillStyle='#14122d9c';c.fillRect(v.x,v.y,v.w,v.h);
       TM.draw.text(c,g.level===2?'Day '+g.day+' complete!':g.level?'Lunch complete!':'Morning complete!',960,456,{size:100,color:'#ffdd79',outline:12});
       TM.draw.text(c,(g.level===2?g.sales-g.daySales:g.quota)+' 人に 提供   •   売上  ¥'+(g.cash-(g.level===2?g.dayCash:g.startCash)),960,588,{size:51,color:'#fff',outline:8});
+      if(g.level===2&&g.day<Story.LAST)TM.draw.text(c,'ランクアップ！   '+Story.rank(g.day)+'  →  '+Story.rank(g.day+1),960,712,{size:66,color:'#74f0cd',outline:11});
     }else Day.bar(g,c);
   }
   return {stopPour,pourTick,begin,bonus,advance,next,feed,draw,changeSpeed};

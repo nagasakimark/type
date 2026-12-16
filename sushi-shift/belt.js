@@ -6,7 +6,7 @@ const Belt=(()=>{
   }
   function start(g){
     g.breakMode='belt';g.caught=g.beltTime=g.beltYen=g.streak=0;g.lock=null;
-    g.crossing=TM.U.clamp(23/g.adapt.demand,7,25);
+    g.crossing=TM.U.clamp(23/g.adapt.demand,7,25)*(g.day>=4?.82:1);
     // At most four plates are visible. Pair equal initials four launches apart.
     const pairs=TM.U.shuffle([[0,5,6,8,10,11],[1,4],[3,9],[2,7]]).map(ids=>TM.U.shuffle(ids));
     const order=[0,1].flatMap(j=>pairs.map(pair=>pair[j]));

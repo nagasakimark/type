@@ -63,7 +63,7 @@
       if (g.state !== 'play') return;
       g.live = false; g.state = 'over'; g.lastResult = result;   // (also read by tools/balance.py)
       TM.audio.stopMusic();
-      (result.win === false ? TM.sfx.lose : TM.sfx.win)();
+      (result.win === false && !result.saved ? TM.sfx.lose : TM.sfx.win)();
       setTimeout(() => showResults(result), result.delay ?? 1300);
     };
     /* second wind: the first time a run would end in a loss, the student gets one more chance (a games-specific refill is done by the caller).
@@ -312,6 +312,7 @@
           const s = g.score, secs = g.playT;
           const acc = s.accuracy, wpm = s.wpm(secs);
           let stars = 1; if (acc >= 0.9) stars = 2; if (acc >= 0.9 && r.targetMet) stars = 3;
+          if (r.stars) stars = r.stars;   // a game may judge its own finale
           const deckKey = TM.deck.key();
           const rec = TM.records.submit(def.id, deckKey, g.diff, { score: s.score, stars, wpm });
           const starBox = el('div', { class: 'tm-stars' });

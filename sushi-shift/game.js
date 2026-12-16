@@ -5,8 +5,8 @@
   TM.deck.ids=()=>[unit];
   const menu=Kitchen.menu;
 
-  function ticket(dish,diff,serial,drink,dialogue){
-    const {rows,...bill}=Service.make(dish,serial,drink,dialogue);
+  function ticket(dish,diff,serial,drink,dialogue,made){
+    const {rows,...bill}=made||Service.make(dish,serial,drink,dialogue);
     const steps=rows.map(row=>{
       const {t,meaning:ja}=row;
       const item={t,ja,hint:ja,q:ja,first:t[0].toLowerCase(),kind:t.includes(' ')?'sentence':'word',
@@ -23,12 +23,12 @@
     const serial=g.sales-g.daySales+g.jobs.filter(Boolean).length;
     const featured=seat===0&&(g.level===0||g.level===2&&g.day>1);
     const dish=featured?g.feature:g.specials.shift()??
-      (g.level===1&&seat===0&&g.feature!==12?12:
-       g.level===2&&seat===g.quota-1&&g.feature!==13?13:g.menu.pop());
+      (g.day>1&&g.level===1&&seat===0&&g.feature!==12?12:
+       g.day>1&&g.level===2&&seat===g.quota-1&&g.feature!==13?13:g.menu.pop());
     const dialogue=g.dialogues[serial];
     const a=ticket(dish,g.diff,serial,g.sides[serial],dialogue===4&&g.level!==2?2:dialogue);
     a.featured=dish===g.feature;
-    a.vip=g.level===2&&seat%3===1;
+    a.vip=g.day>=4?g.level>0&&seat%2===1:g.level===2&&seat%3===1;
     // Patience is measured in typing work, spent at the current adaptive rate.
     a.limit=(a.load+12)*(g.owned[2]?1.5+.2*(g.ranks[2]-1):1)*(a.vip?.92:1)*(TM.mode()==='ja2en'?1.3:1);
     a.time=a.limit;
@@ -36,9 +36,16 @@
     if(!g.jobs[g.focus])g.focus=i;
     if(a.vip&&!g.demo){TM.sfx.star(1);g.fx.pop(i?1410:510,390,'VIP ×2',{color:TM.C.gold,size:68})}
   }
+  function serveCritic(g,seated){
+    const {dish,bill}=Story.course(g),a=ticket(dish,g.diff,0,null,0,bill);
+    a.critic=true;a.age=seated?1.6:0;
+    a.limit=a.time=(a.load+14)*(g.owned[2]?1.5+.2*(g.ranks[2]-1):1)*(TM.mode()==='ja2en'?1.3:1);
+    g.jobs[0]=a;g.focus=0;TM.hint.manual=0;TM.hint.focus=a.typer;
+  }
   function depart(g,i,sold){
     const order=g.jobs[i],x=i?1350:570;
     if(sold){
+      if(!g.tried.includes(order.dish))g.tried.push(order.dish);
       g.sales++;g.served++;g.quality+=order.prep.quality;
       g.cash+=order.paid-order.change;
       Market.earn(g,order.price+(order.featured?100:0));
@@ -58,12 +65,20 @@
       g.missWord(order.typer.item);
       g.fx.pop(x,510,'またね…',{size:60,color:'#ff878e'});
     }
+    if(g.critic){
+      // The critic stays seated. A missed course is ordered again.
+      if(g.lost>=3){Story.retry(g);return}
+      if(sold)g.critic.course++;
+      if(g.critic.course===3)Story.ending(g);else serveCritic(g,true);
+      return;
+    }
     g.jobs[i]=null;
     g.wait[i]={delay:3.6,away:0};
     const clear=g.served===g.quota;
     if(g.lost>=3){
-      finish(g,false);
+      Story.retry(g);
     }else if(clear){
+      if(g.level===2&&g.day===Story.LAST){Story.callCritic(g);return}
       Rounds.bonus(g);
     }else{
       if(!g.jobs[1-i])arrive(g,1-i);
@@ -75,16 +90,26 @@
     g.focus=i;
     TM.hint.manual=0;TM.hint.focus=g.jobs[i].typer;
   }
-  function finish(g,win){
-    g.end({win,targetMet:win&&!g.totalLost,title:'Day '+g.day+(win?' クリア！':' 閉店です'),
+  function finish(g){
+    Story.save(g);
+    g.end({win:g.day>Story.LAST,saved:true,targetMet:!g.totalLost,title:'Day '+g.day+' クリア！ セーブしたよ',
       sub:g.sales+' 人に 提供　 •　売上 ¥'+g.cash+'　 •　残高 ¥'+g.wallet});
   }
   function enter(g){
+    if(Story.is(g)){if(Story.enter(g))openDay(g);return}
     if(g.breakMode==='shop'){
+      if(g.level===2)Story.save(g);
       Rounds.begin(g,(g.level+1)%3);arrive(g,0);TM.sfx.star(2);
     }else Rounds.stopPour(g);
   }
+  function openDay(g){
+    Rounds.begin(g,0);arrive(g,0);TM.sfx.star(2);
+  }
   function type(g,k){
+    if(Story.is(g)){
+      if(g.breakMode==='resume'&&Story.choose(g,k))openDay(g);
+      return;
+    }
     if(k==='+'||k==='='||k==='-'){
       Rounds.changeSpeed(g,k==='-'?-1:1);return;
     }
@@ -92,9 +117,9 @@
     if(g.breakMode==='wash'){Day.washKey(g,k);return}
     if(g.breakMode==='belt'){Rounds.feed(g,k);return}
     if(g.breakMode==='shop'){
-      if(k==='0'&&g.level===2)finish(g,true);
+      if(k==='0'&&g.level===2)finish(g);
       else if(k==='8'&&g.devBot)enter(g);
-      else if(/^[1-7]$/.test(k))Market.buy(g,Number(k)-1);
+      else if(/^[1-7]$/.test(k)){Market.buy(g,Number(k)-1);if(g.level===2)Story.save(g)}
       return;
     }
     if(k==='1'||k==='2'){
@@ -136,6 +161,7 @@
   function update(g,dt){
     if(!g.live)return;
     if(g.pour){Rounds.pourTick(g,dt);return}
+    if(Story.is(g)){Story.tick(g,dt,()=>serveCritic(g,false));return}
     if(g.breakMode){Rounds.advance(g,dt);return}
     if(g.opening>0){
       g.opening=Math.max(0,g.opening-dt);
@@ -150,14 +176,15 @@
       const a=g.jobs[i],w=g.wait[i];
       if(!a){
         w.away+=tick;
-        if(w.away>=w.delay&&g.served+g.jobs.filter(Boolean).length<g.quota)arrive(g,i);
+        if(!g.critic&&Story.pair(g)&&w.away>=w.delay&&g.served+g.jobs.filter(Boolean).length<g.quota)arrive(g,i);
         continue;
       }
       a.age+=dt*g.speed;a.since+=dt;
       if(g.focus===i&&a.age>=1.95)a.elapsed+=dt;
       a.typer.shake=Math.max(0,a.typer.shake-dt*3);
       const covered=(g.owned[0]&&g.jobs[g.focus]?.phase===2)||(g.owned[1]&&g.focus!==i);
-      if(a.age>=1.95&&!g.freeze&&!covered){
+      a.held=!!g.freeze||covered;
+      if(a.age>=1.95&&!a.held){
         const demand=Math.max(.3,g.pace);
         a.time-=tick*demand*(i===g.focus?1:a.vip?.82:.46);
         if(a.time<=0){
@@ -193,7 +220,7 @@
       init(g){if(g.state==='countdown')queueMicrotask(g.restart)},
       id:'sushi-shift',name:'Sushi Boss',accent:'#ff705e',bg:'#edb87c',
       tagline:'おすし屋さんで 英語に チャレンジ！',
-      howto:['店員と お客さんの セリフを 全部 タイプ！ おつりは 金額を 英語で 打とう。','朝・昼・夜の３ラウンド。1 と 2 で 注文を 切りかえ。ドリンクは 緑の わくで Enter！','↑ ↓ で スピード調整。ミスなし３回で ６秒間 待ち時間が 止まるよ。','回転ずしは 英語で！ 1 ～ 7 で 買い物。夜のあと Enter で 翌日、0 で 終了。','１日に３人 帰ると 閉店。ゆっくり モードは お客さんが 帰らないよ。'],
+      howto:['店員と お客さんの セリフを 全部 タイプ！ おつりは 金額を 英語で 打とう。','朝・昼・夜の３ラウンド。1 と 2 で 注文を 切りかえ。ドリンクは 緑の わくで Enter！','↑ ↓ で スピード調整。ミスなし３回で ６秒間 待ち時間が 止まるよ。','回転ずしは 英語で！ 1 ～ 7 で 買い物。夜のあと Enter で 翌日、0 で セーブして 終了。','Day 5 の 夜に 来る フード評論家に ３品 出せたら すしボス！','顔と バーは お客さんの きげん。１日に３人 帰ると その日を やりなおし。ゆっくり モードは お客さんが 帰らないよ。'],
       music:TM.audio.song({bpm:112,roots:[43,38,40,36],chords:[[55,59,62],[54,57,62],[55,59,64],[55,60,64]],
         lead:[74,null,76,79,81,null,79,null,76,74,null,71,74,null,null,null,79,null,76,74,71,null,69,null,67,69,71,null,74,null,null,null],wave:'sine',drums:false}),
       reset(g){
@@ -201,10 +228,11 @@
         Market.reset(g);
         g.adapt=new TM.Adapt(g.diff,{game:'sushi-shift'});
         g.speed=1;g.gear=2;
-        g.day=g.totalLost=0;
+        g.day=g.totalLost=0;g.critic=null;g.tried=[];
         Rounds.begin(g,0);
         arrive(g,0);
         if(g.demo){arrive(g,1);g.jobs.forEach(a=>a.age=2)}
+        Story.open(g);
       },
 
       nextKey:Rounds.next,

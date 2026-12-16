@@ -4,17 +4,54 @@ async function buildShop(){
   await Promise.all(Object.entries(window.sushiModels).map(async ([name,data])=>{
     models[name]=await loader.parseAsync(JSON.stringify(data),'');
   }));
+  // School Chromebooks are limited by per-pixel shading. Use matte materials throughout.
+  const matte=new Map();
+  for(const {scene:root} of Object.values(models))root.traverse(m=>{
+    const old=m.material;
+    if(!old?.isMeshStandardMaterial)return;
+    if(!matte.has(old)){
+      const mat=new T.MeshLambertMaterial();
+      for(const k of ['name','map','alphaMap','transparent','opacity','alphaTest','side','vertexColors','flatShading','emissiveMap','depthWrite'])mat[k]=old[k];
+      mat.color.copy(old.color);mat.emissive.copy(old.emissive);
+      matte.set(old,mat);
+    }
+    m.material=matte.get(old);
+  });
+  // Four blended shadow samples in place of the engine's wide blur.
+  T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace(
+    /#if defined\( SHADOWMAP_TYPE_PCF \)[\s\S]*?#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)/,
+    `#if defined( SHADOWMAP_TYPE_PCF )
+      vec2 cell=shadowCoord.xy*shadowMapSize-.5,f=fract(cell),px=1./shadowMapSize,at=(floor(cell)+.5)*px;
+      shadow=mix(
+        mix(texture2DCompare(shadowMap,at,shadowCoord.z),texture2DCompare(shadowMap,at+vec2(px.x,0.),shadowCoord.z),f.x),
+        mix(texture2DCompare(shadowMap,at+vec2(0.,px.y),shadowCoord.z),texture2DCompare(shadowMap,at+px,shadowCoord.z),f.x),f.y);
+    #elif defined( SHADOWMAP_TYPE_PCF_SOFT )`);
+  // Slow machines step down: smaller 3D picture, then half-rate 3D. Text stays sharp.
+  // Each visit retries one step better than last time.
+  const tiers=[{scale:1,every:1,shade:2},{scale:.8,every:1,shade:3},{scale:.64,every:2,shade:2},{scale:.5,every:2,shade:3}];
+  const tierKey='sushi-shift.picture.v1',saved=Math.min(3,Math.max(0,TM.store.get(tierKey,0)|0));
+  let tier=Math.max(0,saved-1),clock=0,spent=0,counted=-60;
+  function pace(g){
+    const now=performance.now(),ms=now-clock;clock=now;
+    if(g.state==='paused'||document.hidden||ms>400||tier===3)return;
+    if(++counted<=0)return;
+    spent+=ms;
+    if(counted<45)return;
+    if(spent/counted>22){tier++;aspect=0;counted=-20;TM.store.set(tierKey,tier)}
+    else counted=0;
+    spent=0;
+  }
   delete window.sushiModels;
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-10,10,5.625,-5.625,.1,80);
   camera.position.set(0,13,30);
   camera.lookAt(0,1.45,0);
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+  const renderer=new T.WebGLRenderer({antialias:saved<2,alpha:true});
   renderer.setSize(Math.min(1600,Math.max(960,innerWidth)),Math.min(1600,Math.max(960,innerWidth))*9/16);
   renderer.setClearColor(0xf7be75);
   const sun=new T.DirectionalLight(0xffebcd,1.93);
   sun.position.set(-4,9,6);
   renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.type=T.PCFShadowMap;
   sun.castShadow=true;
   sun.shadow.mapSize.set(1536,1536);
   Object.assign(sun.shadow.camera,{left:-12,right:12,bottom:-10,top:10,near:.1,far:30});
@@ -45,7 +82,7 @@ async function buildShop(){
     const bounds=box(obj), center=bounds.getCenter(new T.Vector3());
     obj.position.add(new T.Vector3(x-center.x,y-bounds.min.y,z-center.z));
     if(n==='Environment_Stool'){
-      const seat=new T.Mesh(new T.CylinderGeometry(.59,.59,.15,24),new T.MeshStandardMaterial({color:0xbb1e24}));
+      const seat=new T.Mesh(new T.CylinderGeometry(.59,.59,.15,24),new T.MeshLambertMaterial({color:0xbb1e24}));
       seat.position.set(x,.89,z);scene.add(seat);
     }
     scene.add(obj);still.add(obj);
@@ -194,7 +231,7 @@ async function buildShop(){
       if(names[id])return models['Food_'+names[id]].scene.clone();
       const group=new T.Group();
       function part(geo,color,x,y,z){
-        const o=new T.Mesh(geo,new T.MeshStandardMaterial({color,flatShading:true}));
+        const o=new T.Mesh(geo,new T.MeshLambertMaterial({color,flatShading:true}));
         o.position.set(x,y,z);group.add(o);return o;
       }
       const disc=(r,h,color,y)=>part(new T.CylinderGeometry(r,r,h,14),color,0,y,0);
@@ -238,7 +275,7 @@ async function buildShop(){
   const shop3d=renderer.domElement;
   shop3d.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;display:block';
   document.body.prepend(shop3d);
-  // Shadows refresh on alternate frames. Both lighting setups compile up front.
+  // Shadows refresh every few frames. Both lighting setups compile up front.
   renderer.shadowMap.autoUpdate=false;
   renderer.compile(scene,camera);
   lights.forEach(l=>l.bulb.visible=false);
@@ -247,7 +284,7 @@ async function buildShop(){
     const view=g.vw();
     if(aspect!==view.w/view.h){
       aspect=view.w/view.h;
-      const width=Math.min(1600,Math.max(960,innerWidth));
+      const width=Math.round(Math.min(1600,Math.max(960,innerWidth))*tiers[tier].scale);
       renderer.setSize(width,Math.min(1440,Math.round(width/aspect)),false);
       camera.left=-view.w/192;camera.right=-camera.left;
       camera.top=view.h/192;camera.bottom=-camera.top;
@@ -257,7 +294,8 @@ async function buildShop(){
   }
   return (g,ctx)=>{
     g.plates=plates;
-    const before=aspect,view=resize(g);
+    pace(g);
+    const before=aspect,view=resize(g),{every,shade}=tiers[tier];
     ctx.clearRect(view.x-20,view.y-20,view.w+40,view.h+40);
     if(shaken||g.fx.shakeT>0){
       const m=ctx.getTransform(),k=innerWidth/ctx.canvas.width;
@@ -266,7 +304,7 @@ async function buildShop(){
     }
     // Hold the last picture while paused, and slow it down behind full-screen panels.
     frames++;
-    if(before===aspect&&(g.t===last||(g.breakMode&&g.breakMode!=='close'&&frames%3)))return;
+    if(before===aspect&&(g.t===last||frames%every||(g.breakMode&&g.breakMode!=='close'&&frames%3)))return;
     const dt=Math.min(.1,g.t-last);last=g.t;
     const job=g.jobs[g.focus];
     const night=g.level===2;
@@ -309,7 +347,7 @@ async function buildShop(){
       panda.mix.update(dt);
     }else panda.mix.update(dt);
     for(const a of [helper,server,...diners,...seats.map(s=>s.guest)])a.mix.update(dt*g.speed);
-    if(before!==aspect||g.breakMode||frames%2)renderer.shadowMap.needsUpdate=true;
+    if(before!==aspect||g.breakMode||frames/every%shade<1)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
   };
 }

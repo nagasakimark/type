@@ -9,7 +9,7 @@ function makeBoard(T,scene,showSpecial){
     const o=new T.Group();parent.add(o);return o;
   }
   function mesh(parent,geometry,color,x,y,z){
-    const o=new T.Mesh(geometry,new T.MeshStandardMaterial({color,flatShading:true}));
+    const o=new T.Mesh(geometry,new T.MeshLambertMaterial({color,flatShading:true}));
     o.position.set(x,y,z);parent.add(o);return o;
   }
   function block(p,x,y,z,w,h,d,color){
@@ -33,7 +33,7 @@ function makeBoard(T,scene,showSpecial){
   });
   // The sheet, rice and 168 grains are three instanced draws.
   function batch(w,h,d,color,count){
-    const o=new T.InstancedMesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,flatShading:true}),count);
+    const o=new T.InstancedMesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color,flatShading:true}),count);
     o.frustumCulled=false;flat.add(o);return o;
   }
   const sheets=batch(2.33,.029,.069,0xffffff,24),rices=batch(2.28,.1,.067,white,24),specks=batch(.083,.019,.041,0xf0dfbe,168);

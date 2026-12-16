@@ -1,25 +1,26 @@
-// Sales and conveyor rewards fund the shop. The register and recipe book
-// belong to this browser. Hires and decorations last through consecutive days of a run.
+// Sales and conveyor rewards fund the shop. Every run opens with an empty register,
+// so prices always match the day. The recipe book belongs to this browser.
+// A clean first day earns about ¥6,000; the whole list at Lv.1 costs ¥15,700.
 const Market=(()=>{
   const key='sushi-shift.restaurant.v1',D=TM.draw,ink='#221c3e';
   const items=[
-    {name:'キッチンの助手',cost:500,art:'chef',hint:'料理中の 待ち時間が ストップ'},
-    {name:'ホールスタッフ',cost:700,art:'server',hint:'もう一人の お客さんを 接客'},
-    {name:'桜の座敷',cost:900,art:'tree',hint:'待ち時間 +50%  •  チップ +¥100'},
-    {name:'えび・たこ',cost:600,recipes:[6,7]},
-    {name:'いか・うなぎ',cost:1100,recipes:[8,9]},
-    {name:'うに・いくら',cost:1600,recipes:[10,11]},
-    {name:'うどん・ぎょうざ',cost:1000,recipes:[14,15]}
+    {name:'キッチンの助手',cost:900,art:'chef',hint:'料理中の 待ち時間が ストップ'},
+    {name:'ホールスタッフ',cost:1800,art:'server',hint:'もう一人の お客さんを 接客'},
+    {name:'桜の座敷',cost:2500,art:'tree',hint:'待ち時間 +50%  •  チップ +¥100'},
+    {name:'えび・たこ',cost:1500,recipes:[6,7]},
+    {name:'いか・うなぎ',cost:2800,recipes:[8,9]},
+    {name:'うに・いくら',cost:4000,recipes:[10,11]},
+    {name:'うどん・ぎょうざ',cost:2200,recipes:[14,15]}
   ];
   function reset(g){
     const data=TM.store.get(key,{});
-    g.wallet=Number.isSafeInteger(data?.yen)&&data.yen>=0?data.yen:0;
+    g.wallet=0;
     g.owned=items.map((item,i)=>!!item.recipes&&data?.licenses?.[i]===true);
     g.ranks=[0,0,0];g.featureHistory=[];
     g.specials=[];g.shopNote='';g.shopTime=0;
   }
   function save(g){
-    if(!g.demo&&!g.devBot)TM.store.set(key,{yen:g.wallet,licenses:g.owned.map((v,i)=>v&&!!items[i].recipes)});
+    if(!g.demo&&!g.devBot)TM.store.set(key,{licenses:g.owned.map((v,i)=>v&&!!items[i].recipes)});
   }
   function earn(g,yen){
     if(g.demo)return;
@@ -39,7 +40,7 @@ const Market=(()=>{
     if(it.recipes)return {...it,full:g.owned[i]};
     const rank=g.ranks[i];
     const perks=['３コンボの 時間停止 +２秒','チップ +¥100','待ち時間 +20%'];
-    return {...it,full:rank===3,cost:it.cost*[1,4,10][Math.min(2,rank)],
+    return {...it,full:rank===3,cost:it.cost*[1,2.5,6][Math.min(2,rank)],
       name:it.name+(rank?' Lv.'+rank:''),hint:rank===3?'強化完了！':rank?perks[i]:it.hint};
   }
   function buy(g,i){

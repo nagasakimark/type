@@ -6,55 +6,63 @@ const Belt=(()=>{
   }
   function start(g){
     g.breakMode='belt';g.caught=g.beltTime=g.beltYen=g.streak=0;g.lock=null;
-    g.crossing=TM.U.clamp(20/g.adapt.demand,6,22);
+    g.crossing=TM.U.clamp(23/g.adapt.demand,7,25);
     // At most four plates are visible. Pair equal initials four launches apart.
     const pairs=TM.U.shuffle([[0,5,6,8,10,11],[1,4],[3,9],[2,7]]).map(ids=>TM.U.shuffle(ids));
     const order=[0,1].flatMap(j=>pairs.map(pair=>pair[j]));
     g.belt=order.map((id,i)=>{
       const dish=Kitchen.menu[id],t=dish.word+(dish.roll?' roll':'');
-      const yen=t.length>7?200:t.length>4?150:100;
-      return {id,x:2300,start:i*.275,yen,typer:typer(t,Kitchen.menu[id].ja)};
+      const yen=t.length>7?100:t.length>4?70:50;
+      return {id,x:9999,start:i*.275,yen,typer:typer(t,Kitchen.menu[id].ja)};
     });
     TM.hint.reset();TM.sfx.star(2);
   }
+  // Plates ride in from beyond the right edge and leave past the left one.
+  function lane(g){
+    const v=g.vw();
+    return {from:v.x+v.w+210,to:v.x-210,ready:v.x+v.w-120};
+  }
   function advance(g,dt){
+    const {from,to}=lane(g);
     g.beltTime+=dt*g.speed/g.crossing;
     for(const p of g.belt){
-      p.x=1720-1570*(g.beltTime-p.start);
+      p.x=from-(from-to)*(g.beltTime-p.start);
       p.typer.shake=Math.max(0,p.typer.shake-dt*3);
-      if(p.x<150){
+      if(p.x<to){
         if(p===g.lock)g.lock=null;
         g.streak=0;
       }
     }
-    g.belt=g.belt.filter(p=>p.x>=150);
+    g.belt=g.belt.filter(p=>p.x>=to);
     if(!g.belt.length){
       g.breakMode='shop';g.shopTime=0;
       TM.sfx.star(1);TM.hint.reset();
     }
   }
   function next(g){
-    const p=g.lock||g.belt.find(p=>p.x<=1720);
+    const {ready}=lane(g),p=g.lock||g.belt.find(p=>p.x<=ready);
     return p?.typer.nextReq()||null;
   }
   function feed(g,k){
     if(!/^[a-z ]$/.test(k))return;
-    const p=g.lock||g.belt.find(p=>p.x<=1720&&p.typer.wouldAccept(k));
-    if(!p){if(g.belt.some(a=>a.x<=1720)){g.keyResult('miss');g.streak=0}return}
+    const {ready}=lane(g);
+    const p=g.lock||g.belt.find(p=>p.x<=ready&&p.typer.wouldAccept(k));
+    if(!p){if(g.belt.some(a=>a.x<=ready)){g.keyResult('miss');g.streak=0}return}
     g.lock=p;
     const result=p.typer.feed(k);g.keyResult(result);
     if(result==='miss')g.streak=0;
     if(result!=='done')return;
     g.wordDone(p.typer,null,null);
     g.streak=p.typer.errors?0:g.streak+1;
-    const yen=p.yen+(g.streak>=3?50:0);
+    const yen=p.yen+(g.streak>=3?30:0);
     Market.earn(g,yen);g.beltYen+=yen;g.caught++;g.lock=null;
-    g.fx.stars(p.x,467,12);
-    g.fx.pop(p.x,434,'+¥'+yen,{size:62,color:gold});
+    const v=g.vw(),px=TM.U.clamp(p.x,v.x+130,v.x+v.w-130);
+    g.fx.stars(px,467,12);
+    g.fx.pop(px,434,'+¥'+yen,{size:62,color:gold});
     g.belt=g.belt.filter(a=>a!==p);
   }
   function draw(g,c){
-    const v=g.vw(),width=v.w;
+    const v=g.vw(),width=v.w,{from,to}=lane(g);
     const rect=(x,y,w,h,color,r=0)=>{
       c.fillStyle=color;if(r)c.fill(D.P.rr(x,y,w,h,r));else c.fillRect(x,y,w,h);
     };
@@ -77,7 +85,7 @@ const Belt=(()=>{
     const brass=gradient(315,24,['#fff8bf','#eba44d','#935426']);
     rect(v.x,315,width,24,brass);
     const slat=gradient(350,371,['#2b3241','#485468','#1d2938']);
-    for(let x=v.x-(g.beltTime*1570)%96;x<v.x+width;x+=96){
+    for(let x=v.x-(g.beltTime*(from-to))%96;x<v.x+width;x+=96){
       rect(x,351,91,376,slat,11);
       rect(x+6,358,3,350,'#ffffff12');
       for(const y of [365,713])oval(x+45,y,6,4,'#89909c');
@@ -85,9 +93,9 @@ const Belt=(()=>{
     rect(v.x,735,width,24,gradient(735,24,['#fff1ab','#eaa347','#8c5326']));
     rect(v.x,812,width,8,'#622d23');
     for(const p of g.belt){
-      if(p.x>1720)continue;
+      if(p.x>=from)continue;
       const x=p.x,hot=g.lock===p;
-      const tint=p.yen===200?'#ecad36':p.yen===150?'#d84645':'#159e9c';
+      const tint=p.yen===100?'#ecad36':p.yen===70?'#d84645':'#159e9c';
       c.save();c.translate(x,0);
       if(hot){c.translate(0,-14);c.shadowBlur=22;c.shadowColor=gold}
       oval(0,539,189,73,'#0a152aa3');
@@ -122,7 +130,7 @@ const Belt=(()=>{
     }
     rect(555,757,810,57,ink,28);
     text(g.caught+' 皿     +¥'+g.beltYen+'     '+g.streak+' コンボ',960,790,39,gold);
-    if(!TM.settings.keyboard)text('３皿連続 ノーミスで １皿ごとに +¥50',960,890,38,gold);
+    if(!TM.settings.keyboard)text('３皿連続 ノーミスで １皿ごとに +¥30',960,890,38,gold);
   }
   return {start,advance,feed,next,draw};
 })();

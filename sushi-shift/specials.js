@@ -25,10 +25,10 @@ function specials(T,scene,models){
   });
   const plate=fromKit('Environment_Plate',2.08);work.add(plate);
   const bowl=fromKit('Environment_Bowl',1.28);work.add(bowl);
-  const water=new T.Mesh(new T.CylinderGeometry(.525,.48,.036,24),new T.MeshStandardMaterial({color:0x8adee6}));
+  const water=new T.Mesh(new T.CylinderGeometry(.525,.48,.036,24),new T.MeshLambertMaterial({color:0x8adee6}));
   work.add(water);
   const dumplings=[0x98c858,0xfff9dc,0xf498ad].map((color,i)=>{
-    const ball=new T.Mesh(new T.SphereGeometry(.24,14,10),new T.MeshStandardMaterial({color,flatShading:true}));
+    const ball=new T.Mesh(new T.SphereGeometry(.24,14,10),new T.MeshLambertMaterial({color,flatShading:true}));
     ball.position.set((i-1)*.49,.51,0);work.add(ball);return ball;
   });
   const strands=Array.from({length:8},(_,i)=>{
@@ -36,7 +36,7 @@ function specials(T,scene,models){
       const t=j*.35;
       return new T.Vector3(Math.cos(t)*(.18+.033*i),.53+Math.sin(t*3+i)*.047,Math.sin(t)*(.25+i*.023));
     });
-    const noodle=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),24,.029,5),new T.MeshStandardMaterial({color:0xffdc87}));
+    const noodle=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),24,.029,5),new T.MeshLambertMaterial({color:0xffdc87}));
     work.add(noodle);return noodle;
   });
   const mist=Array.from({length:9},()=>{

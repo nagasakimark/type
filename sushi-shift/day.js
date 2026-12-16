@@ -23,7 +23,7 @@ const Day=(()=>{
     g.soap=1;
     if(r==='done'){
       g.wordDone(ty,null,null);
-      const pay=ty.errors?100:200;
+      const pay=ty.errors?50:100;
       Market.earn(g,pay);g.washYen+=pay;g.cleaned++;
       g.shine=1;g.fx.stars(960,425,11);TM.sfx.pop();
     }
@@ -83,7 +83,7 @@ const Day=(()=>{
     const food=Kitchen.menu[g.feature];
     panel(c,438,531,1044,136,'#1c1938ed',42);
     c.drawImage(g.plates[g.feature],468,531,136,136);
-    text(c,'Day '+g.day+'   •   本日のおすすめ   '+food.ja+'   +¥300',1028,603,40,gold);
+    text(c,'Day '+g.day+'   •   本日のおすすめ   '+food.ja+'   +¥100',1028,603,40,gold);
     panel(c,266,689,1388,266,'#1c1938ed',46);
     text(c,hours[level].toString().padStart(2,'0')+':00    '+names[level]+'   /   '+jp[level],960,765,61,tones[level]);
     for(let i=0;i<3;i++){

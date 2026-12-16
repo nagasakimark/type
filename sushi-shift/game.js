@@ -41,8 +41,8 @@
     if(sold){
       g.sales++;g.served++;g.quality+=order.prep.quality;
       g.cash+=order.paid-order.change;
-      Market.earn(g,order.price+(order.featured?300:0));
-      if(order.featured)g.fx.pop(x,255,'★ +¥300',{size:55,color:TM.C.gold});
+      Market.earn(g,order.price+(order.featured?100:0));
+      if(order.featured)g.fx.pop(x,255,'★ +¥100',{size:55,color:TM.C.gold});
       if(order.time>order.limit*.3){
         const tip=(order.vip?200:50)+(g.owned[2]?100:0)+100*Math.max(0,g.ranks[1]-1);
         g.score.add(order.vip?500:100);

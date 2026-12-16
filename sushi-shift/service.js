@@ -65,6 +65,8 @@ const Service=(()=>{
     // Always say the price before any change is counted.
     cue(staff,4,(pick===3?'That comes to ':"It's ")+total+' yen.',price+'円です。','total');
     if(change){
+      // The guest hands over a note, so the sum on the register makes sense.
+      cue(guest,4,'Here you are.','はい、'+paid+'円です。','pay');
       const answer=numbers[change/100];
       cue(staff,5,answer[0].toUpperCase()+answer.slice(1)+' hundred yen.',change+'円です。','count');
       cue(staff,6,pick===1?'Here you go.':pick===3?'Thank you very much!':"Here's your change.",

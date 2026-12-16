@@ -217,7 +217,7 @@ async function buildShop(){
   for(const o of [...display,...garden,...meals])still.delete(o);
   bake();
   scene.traverse(m=>{
-    if(m.isMesh && m.material!==shade){m.castShadow=true;m.receiveShadow=true}
+    if(m.isMesh && m.material!==shade){m.castShadow=true;m.receiveShadow=!m.isSkinnedMesh}
   });
   // Cache small transparent views of the same dishes for the moving plates.
   function plateArt(){
@@ -363,7 +363,9 @@ async function buildShop(){
       panda.mix.update(dt);
     }else panda.mix.update(dt);
     for(const a of [helper,server,...diners,...seats.map(s=>s.guest)])a.mix.update(dt*g.speed);
-    if(before!==aspect||g.breakMode||frames/every%shade<1)renderer.shadowMap.needsUpdate=true;
+    // Moving characters never read the shadow map, so a held map cannot flicker on them.
+    // The cooking close-up moves its food, so it refreshes every time.
+    if(before!==aspect||zoom>.01||g.breakMode||frames/every%shade<1)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
   };
 }
